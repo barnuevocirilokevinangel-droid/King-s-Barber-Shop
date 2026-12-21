@@ -1,13 +1,15 @@
+import { Tap } from './Motion';
 import { useState } from 'react';
 import { Plus, Armchair, Check } from 'lucide-react';
 import { day, dateText, money, sum, payments, uid } from './services/store';
-import { Modal, SaleShop } from './UI';
+import { Modal, SaleShop, Phone } from './UI';
 import { History } from './Register';
 
 function WalkIn({ shop, close, add, data }) {
   const { shops, services, barbers } = data;
   const [branch, select] = useState(shop === -1 ? shops[0].id : shop);
   const [name, edit] = useState('');
+  const [phone, setPhone] = useState('');
   return (
     <Modal title="Nuevo cliente" close={close}>
       <form
@@ -19,6 +21,7 @@ function WalkIn({ shop, close, add, data }) {
             id: uid(),
             shop: branch,
             name: name.trim(),
+            phone,
             source: form.get('source'),
             date: day(),
             barber: form.get('barber'),
@@ -35,6 +38,10 @@ function WalkIn({ shop, close, add, data }) {
             onChange={(e) => edit(e.target.value)}
             placeholder="Nombre del cliente"
           />
+        </label>
+        <label>
+          WhatsApp (+51) · Opcional
+          <Phone value={phone} change={setPhone} />
         </label>
         <SaleShop filter={shop} value={branch} change={select} />
         <label>
@@ -68,9 +75,9 @@ function WalkIn({ shop, close, add, data }) {
             </select>
           </label>
         </div>
-        <button className="btn" disabled={!name.trim()}>
+        <Tap className="btn" disabled={!name.trim()}>
           Añadir a la cola
-        </button>
+        </Tap>
       </form>
     </Modal>
   );
@@ -99,6 +106,17 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
             {q.source} · {shops.find((s) => s.id === q.shop)?.name}
             {q.phone && ' · ' + q.phone}
           </small>
+          {q.items
+            .filter((item) => !item.minutes)
+            .map((item) => (
+              <Tap
+                className="textlink"
+                key={item.id}
+                onClick={() => update(q, { items: q.items.filter((i) => i.id !== item.id) })}
+              >
+                Quitar {item.name}
+              </Tap>
+            ))}
           <small>
             {q.items.map((x) => x.name).join(' + ')} · {money(sum(q.items))}
           </small>
@@ -126,9 +144,9 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
                 <option key={m}>{m}</option>
               ))}
             </select>
-            <button className="btn" onClick={() => charge({ ...q, method: q.method || payments[0] })}>
+            <Tap className="btn" onClick={() => charge({ ...q, method: q.method || payments[0] })}>
               <Check size={16} /> Finalizar y cobrar
-            </button>
+            </Tap>
           </>
         ) : (
           <>
@@ -160,14 +178,14 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
                   </option>
                 ))}
             </select>
-            <button
+            <Tap
               className="outline"
               disabled={!future && (occupied || !q.barber)}
               onClick={() => update(q, future ? { date: day(), time: null } : { started: Date.now() })}
             >
               <Armchair size={17} />
               {future ? 'Pasar a hoy' : occupied ? 'Silla ocupada' : 'Pasar a silla'}
-            </button>
+            </Tap>
           </>
         )}
       </article>
@@ -181,17 +199,17 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
       <section className="panel stack">
         <div className="row spread">
           <h2>Cola y turnos</h2>
-          <button className="btn" onClick={() => setAdding(true)}>
+          <Tap className="btn" onClick={() => setAdding(true)}>
             <Plus size={18} /> Añadir cliente
-          </button>
+          </Tap>
         </div>
         <div className="options">
-          <button aria-pressed={!history} onClick={() => setHistory(false)}>
+          <Tap aria-pressed={!history} onClick={() => setHistory(false)}>
             Activos · {today.length}
-          </button>
-          <button aria-pressed={history} onClick={() => setHistory(true)}>
+          </Tap>
+          <Tap aria-pressed={history} onClick={() => setHistory(true)}>
             Finalizados · {sales.filter((s) => s.started).length}
-          </button>
+          </Tap>
         </div>
         {history ? (
           <History sales={sales.filter((s) => s.started)} show={show} />

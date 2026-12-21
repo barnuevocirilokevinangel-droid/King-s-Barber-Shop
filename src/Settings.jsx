@@ -1,6 +1,7 @@
+import { Tap } from './Motion';
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
-import { money, series, types, uid } from './services/store';
+import { day, money, series, types, uid } from './services/store';
 import { api } from './services/access';
 import { configured } from './services/tax';
 import { Modal, Shops } from './UI';
@@ -10,6 +11,7 @@ const labels = {
   services: 'Servicios',
   products: 'Productos',
   shops: 'Sedes',
+  story: 'Historia',
   issuer: 'Facturación electrónica',
 };
 const singular = { barbers: 'barbero', services: 'servicio', products: 'producto', shops: 'sede' };
@@ -129,7 +131,7 @@ function Billing({ data, save, server }) {
           quedarán pendientes mientras tanto.
         </small>
       )}
-      <button className="btn">Guardar facturación</button>
+      <Tap className="btn">Guardar facturación</Tap>
       <output>{msg}</output>
       <h3>Series por sede</h3>
       {data.shops.map((shop) => (
@@ -174,11 +176,41 @@ function Series({ shop, data, save }) {
           </label>
         ))}
       </div>
-      <button type="button" className="outline" disabled={!valid} onClick={update}>
+      <Tap type="button" className="outline" disabled={!valid} onClick={update}>
         Guardar series
-      </button>
+      </Tap>
       <small>{message}</small>
     </section>
+  );
+}
+function Story({ data, save }) {
+  const [story, set] = useState(data.story);
+  const [saved, note] = useState(false);
+  return (
+    <form
+      className="panel stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (story.trim() && save({ ...data, story: story.trim() })) note(true);
+      }}
+    >
+      <h2>Nuestra historia</h2>
+      <label>
+        Texto de la web pública
+        <textarea
+          rows={10}
+          maxLength={1600}
+          value={story}
+          onChange={(e) => {
+            set(e.target.value);
+            note(false);
+          }}
+        />
+      </label>
+      <Tap disabled={!story.trim()} className="btn">
+        {saved ? 'Historia guardada' : 'Guardar historia'}
+      </Tap>
+    </form>
   );
 }
 export default function Settings({ data, save, server }) {
@@ -218,23 +250,42 @@ export default function Settings({ data, save, server }) {
       deleting &&
       (list.length === 1 ||
         data.barbers.some((b) => b.shop === id) ||
+        data.expenses.some((e) => e.date === day() && e.shop === id) ||
+        data.sales.some((t) => t.sold === day() && t.shop === id) ||
         data.queue.some((q) => q.shop === id))
     )
-      return warn('Conserva al menos una sede y reasigna el equipo y las citas antes de eliminar.');
+      return warn(
+        'Conserva una sede como mínimo. No se pueden eliminar sedes con equipo, citas o movimientos de hoy.',
+      );
     if (
       staff &&
       (deleting || shop !== entry.shop) &&
-      (data.queue.some((q) => q.barber === id) ||
+      (data.expenses.some((e) => e.advance === id && e.remaining > 0) ||
+        data.queue.some((q) => q.barber === id) ||
         data.sales.some(
           (t) => t.barberId === id && !t.paid && !t.voided && t.rate && t.items.some((i) => i.minutes),
         ))
     )
       return warn(
-        'Hay turnos activos o comisiones pendientes. Ciérralos antes de cambiar la sede o eliminar.',
+        'Hay turnos, adelantos o comisiones pendientes. Ciérralos antes de cambiar la sede o eliminar.',
+      );
+    if (group === 'products' && deleting && data.queue.some((q) => q.items.some((i) => i.id === id)))
+      return warn('Hay una cita con este producto. Resuélvela primero.');
+    if (
+      group === 'products' &&
+      deleting &&
+      data.sales.some((t) => t.stockApplied && !t.voided && t.items.some((i) => i.id === id))
+    )
+      return warn(
+        'El producto tiene ventas vigentes. Pon el stock a cero para retirarlo del catálogo público.',
       );
     const item = { id, ...values };
     if (staff) Object.assign(item, { shop, rate: +values.rate });
     else if (isBranch) {
+      item.open = +values.open;
+      item.close = +values.close;
+      if (!deleting && item.open >= item.close)
+        return warn('El cierre debe ser posterior a la apertura.');
       item.series = entry.series || series(id);
       if (
         !entry.series &&
@@ -246,6 +297,10 @@ export default function Settings({ data, save, server }) {
     } else {
       item.price = +values.price;
       if (service) item.minutes = +values.minutes;
+      else {
+        item.stock = +values.stock;
+        item.minimum = +values.minimum;
+      }
     }
     const updated = deleting
       ? list.filter((x) => x.id !== id)
@@ -261,27 +316,35 @@ export default function Settings({ data, save, server }) {
     <div className="stack">
       <div className="options">
         {Object.entries(labels).map(([k, v]) => (
-          <button key={k} aria-pressed={group === k} onClick={() => select(k)}>
+          <Tap key={k} aria-pressed={group === k} onClick={() => select(k)}>
             {v}
-          </button>
+          </Tap>
         ))}
       </div>
-      {group === 'issuer' ? (
+      {group === 'story' ? (
+        <Story {...{ data, save }} />
+      ) : group === 'issuer' ? (
         <Billing {...{ data, save, server }} />
       ) : (
         <section className="panel stack">
           <div className="row spread">
             <h2>{labels[group]}</h2>
-            <button className="btn" onClick={() => open({})}>
+            <Tap className="btn" onClick={() => open({})}>
               <Plus size={18} />
               Añadir {singular[group]}
-            </button>
+            </Tap>
           </div>
           {!list.length && <p>Sin registros.</p>}
           {list.map((x) => (
             <div className="row spread entry" key={x.id}>
               <div>
                 <strong>{x.name}</strong>
+                {group === 'products' && (
+                  <small className={x.stock <= x.minimum ? 'gold' : ''}>
+                    Stock actual: {x.stock} · Mínimo: {x.minimum}
+                    {x.stock <= x.minimum ? ' · Reponer' : ''}
+                  </small>
+                )}
                 <small>
                   {staff
                     ? data.shops.find((s) => s.id === x.shop)?.name + ' · ' + x.rate + '%'
@@ -291,12 +354,12 @@ export default function Settings({ data, save, server }) {
                 </small>
               </div>
               <div className="row">
-                <button className="icon" aria-label={'Editar ' + x.name} onClick={() => open(x)}>
+                <Tap className="icon" aria-label={'Editar ' + x.name} onClick={() => open(x)}>
                   <Pencil size={17} />
-                </button>
-                <button className="icon" aria-label={'Eliminar ' + x.name} onClick={() => open(x, true)}>
+                </Tap>
+                <Tap className="icon" aria-label={'Eliminar ' + x.name} onClick={() => open(x, true)}>
                   <Trash2 size={17} />
-                </button>
+                </Tap>
               </div>
             </div>
           ))}
@@ -349,6 +412,23 @@ export default function Settings({ data, save, server }) {
                       WhatsApp (+51)
                       <input name="phone" type="tel" pattern="9[0-9]{8}" defaultValue={entry.phone} />
                     </label>
+                    <div className="pair">
+                      {[
+                        ['open', 'Apertura', 9],
+                        ['close', 'Cierre', 22],
+                      ].map(([key, label, fallback]) => (
+                        <label key={key}>
+                          {label} diaria
+                          <select name={key} defaultValue={entry[key] ?? fallback}>
+                            {Array.from({ length: 24 }, (_, i) => (
+                              <option key={i} value={i}>
+                                {String(i).padStart(2, '0')}:00
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
                   </>
                 ) : (
                   <>
@@ -364,6 +444,34 @@ export default function Settings({ data, save, server }) {
                         defaultValue={entry.price}
                       />
                     </label>
+                    {!service && (
+                      <div className="pair">
+                        <label>
+                          Stock actual
+                          <input
+                            name="stock"
+                            type="number"
+                            step="1"
+                            min="0"
+                            max="999999"
+                            required
+                            defaultValue={entry.stock ?? 0}
+                          />
+                        </label>
+                        <label>
+                          Stock mínimo
+                          <input
+                            name="minimum"
+                            type="number"
+                            step="1"
+                            min="0"
+                            max="999999"
+                            required
+                            defaultValue={entry.minimum ?? 0}
+                          />
+                        </label>
+                      </div>
+                    )}
                     {service && (
                       <label>
                         Duración en minutos
@@ -386,7 +494,7 @@ export default function Settings({ data, save, server }) {
               </>
             )}
             {error && <small role="alert">{error}</small>}
-            <button className="btn">{deleting ? 'Confirmar eliminación' : 'Guardar'}</button>
+            <Tap className="btn">{deleting ? 'Confirmar eliminación' : 'Guardar'}</Tap>
           </form>
         </Modal>
       )}

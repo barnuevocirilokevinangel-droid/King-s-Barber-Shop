@@ -395,3 +395,129 @@ dialog[open] > * {
     break-inside: avoid;
   }
 }
+textarea {
+  width: 100%;
+  font: inherit;
+  line-height: 1.6;
+  color: inherit;
+  padding: 14px;
+  border-radius: 9px;
+  border: 1px solid #403f3d;
+  background: #111;
+  resize: vertical;
+}
+.stock-note {
+  grid-column: 1/-1;
+}
+.customer {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 0.8fr auto;
+  align-items: center;
+  gap: 15px;
+}
+.search-line {
+  display: flex;
+  align-items: center;
+  color: var(--gold);
+}
+.search-line input {
+  color: #fff;
+}
+.print-heading {
+  display: none;
+}
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  text-align: right;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.ledger > :first-child {
+  text-align: left;
+}
+.ledger:has(b) {
+  color: var(--gold);
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+.ledger:first-of-type {
+  border-top: 0;
+}
+#cierre {
+  scroll-margin: 20px;
+}
+.count-line input {
+  max-width: 190px;
+}
+@media (max-width: 900px) {
+  .customer {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .customer .outline {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 600px) {
+  .ledger {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .closing .btn {
+    font-size: 14px;
+  }
+  .admin .closing {
+    padding: 14px;
+  }
+  .closing .row h3 {
+    font-size: 19px;
+  }
+  .admin .options button {
+    flex-basis: 28%;
+  }
+  .admin .register .options button {
+    flex: 1 1 40%;
+  }
+  .admin .closing .row > h2 {
+    font-size: 18px;
+  }
+  .admin .closing .outline {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
+@media print {
+  .admin:has(.report):not(:has(dialog)) > main {
+    display: block !important;
+    margin: 0;
+    padding: 12mm;
+  }
+  .admin main :not(:has(.report), .report, .report *) {
+    display: none !important;
+  }
+  .admin main :has(.report),
+  .report,
+  .report * {
+    color: black !important;
+    background: white !important;
+    border-color: #888;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .report .print-heading {
+    display: block;
+    margin-bottom: 8px;
+  }
+  .report label {
+    display: none;
+  }
+  .report .entry,
+  .ledger {
+    break-inside: avoid;
+  }
+  .report .ledger {
+    font-size: 14px;
+  }
+}

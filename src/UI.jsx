@@ -1,3 +1,4 @@
+import { Tap } from './Motion';
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { createContext, useContext } from 'react';
@@ -40,9 +41,9 @@ export function Modal({ title, close, children }) {
     <dialog ref={ref} onCancel={close} aria-label={title}>
       <div className="row spread">
         <h2>{title}</h2>
-        <button className="icon" aria-label="Cerrar" onClick={close}>
+        <Tap className="icon" aria-label="Cerrar" onClick={close}>
           <X />
-        </button>
+        </Tap>
       </div>
       {children}
     </dialog>

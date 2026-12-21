@@ -1,3 +1,4 @@
+import { Tap } from './Motion';
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Printer, MessageCircle, Plus } from 'lucide-react';
@@ -90,7 +91,7 @@ export function Checkout({ order, close, issue }) {
         <small>
           Op. gravada {money(base)} · IGV {money(igv)}
         </small>
-        <button className="btn">Confirmar cobro · {money(total)}</button>
+        <Tap className="btn">Confirmar cobro · {money(total)}</Tap>
       </form>
     </Modal>
   );
@@ -206,10 +207,10 @@ export function Ticket({ sale, close, update, server, data }) {
   return (
     <Modal title="Comprobante" close={close}>
       <Receipt sale={sale} />
-      <button className="btn" onClick={() => window.print()}>
+      <Tap className="btn" onClick={() => window.print()}>
         <Printer size={17} />
         Imprimir / Guardar PDF
-      </button>
+      </Tap>
       {!sale.voided && (
         <a
           className="outline"
@@ -225,15 +226,15 @@ export function Ticket({ sale, close, update, server, data }) {
         </a>
       )}
       {pending && server && (
-        <button className="outline" disabled={busy} onClick={retry}>
+        <Tap className="outline" disabled={busy} onClick={retry}>
           Enviar al proveedor
-        </button>
+        </Tap>
       )}
       {pending && msg && <small>{msg}</small>}
       {canVoid && !cancel && (
-        <button className="textlink" disabled={busy} onClick={() => ask(true)}>
+        <Tap className="textlink" disabled={busy} onClick={() => ask(true)}>
           Anular comprobante
-        </button>
+        </Tap>
       )}
       {sale.paid && <small>Turno liquidado. Requiere conciliación antes de anular.</small>}
       {!canVoid && !sale.voided && !sale.paid && (
@@ -246,7 +247,7 @@ export function Ticket({ sale, close, update, server, data }) {
             Motivo
             <input maxLength={100} value={reason} onChange={(e) => edit(e.target.value)} />
           </label>
-          <button
+          <Tap
             className="outline"
             disabled={reason.trim().length < 3}
             onClick={() =>
@@ -258,7 +259,7 @@ export function Ticket({ sale, close, update, server, data }) {
             }
           >
             Confirmar anulación
-          </button>
+          </Tap>
         </div>
       )}
     </Modal>
@@ -275,10 +276,10 @@ export default function Documents({ data, shop, show, create }) {
     <section className="stack panel">
       <div className="row spread">
         <h2>Historial</h2>
-        <button className="btn" onClick={create}>
+        <Tap className="btn" onClick={create}>
           <Plus size={18} />
           Nuevo comprobante
-        </button>
+        </Tap>
       </div>
       <div className="pair">
         <label>
@@ -322,9 +323,9 @@ export default function Documents({ data, shop, show, create }) {
                 <td>{money(sum(s.items))}</td>
                 <td>{s.status}</td>
                 <td>
-                  <button className="outline" onClick={() => show(s)}>
+                  <Tap className="outline" onClick={() => show(s)}>
                     Ver ticket
-                  </button>
+                  </Tap>
                 </td>
               </tr>
             ))}

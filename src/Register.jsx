@@ -1,3 +1,5 @@
+import { Tap } from './Motion';
+import { Closing } from './Management';
 import { useState } from 'react';
 import { Plus, Minus, ChevronRight } from 'lucide-react';
 import { payments, money, sum, uid } from './services/store';
@@ -7,7 +9,7 @@ export function History({ sales, show }) {
     <div>
       {!sales.length && <p>Sin registros hoy.</p>}
       {sales.map((t) => (
-        <button key={t.id} className="history" onClick={() => show(t)}>
+        <Tap key={t.id} className="history" onClick={() => show(t)}>
           <span>
             {t.name}
             <small>
@@ -16,16 +18,19 @@ export function History({ sales, show }) {
           </span>
           <b>{money(sum(t.items))}</b>
           <ChevronRight size={18} />
-        </button>
+        </Tap>
       ))}
     </div>
   );
 }
 
-export default function Register({ shop, data, charge, sales, show }) {
+export default function Register({ shop, data, save, charge, sales, show }) {
   const { shops, barbers, services, products } = data;
   const [branch, select] = useState(shop === -1 ? shops[0].id : shop);
-  const [items, edit] = useState([]);
+  const [cart, edit] = useState([]);
+  const items = cart.map((id) => [...services, ...products].find((p) => p.id === id)).filter(Boolean);
+  const quantity = (x) => items.filter((i) => i.id === x.id).length;
+  const low = products.filter((p) => p.stock <= p.minimum);
   const [phone, setPhone] = useState('');
   const [method, setMethod] = useState(payments[0]);
   function pay(e) {
@@ -46,22 +51,44 @@ export default function Register({ shop, data, charge, sales, show }) {
     <>
       <div className="register">
         <section className="panel stack">
+          {!!low.length && (
+            <small role="status" className="gold stock-note">
+              Reponer · {low.map((x) => x.name + ' (' + x.stock + ')').join(', ')}
+            </small>
+          )}
           {[services, products].map((group) => (
             <div key={group === services ? 'services' : 'products'} className="stack">
               <h2>{group === services ? 'Servicios' : 'Productos'}</h2>
               {!group.length && <small>Añade elementos en Configuración.</small>}
               {group.map((x) => (
-                <button className="choice" key={x.name} onClick={() => edit([...items, x])}>
-                  <span>{x.name}</span>
+                <Tap
+                  className="choice"
+                  key={x.name}
+                  disabled={!x.minutes && quantity(x) >= x.stock}
+                  onClick={() => edit([...cart, x.id])}
+                >
+                  <span>
+                    <span>{x.name}</span>
+                    {!x.minutes && (
+                      <small>
+                        Stock: {x.stock} · Mínimo: {x.minimum}
+                      </small>
+                    )}
+                  </span>
                   <b>{money(x.price)}</b>
                   <Plus size={17} />
-                </button>
+                </Tap>
               ))}
             </div>
           ))}
         </section>
         <form className="panel stack" onSubmit={pay}>
-          <h2>Caja rápida</h2>
+          <div className="row spread">
+            <h2>Caja rápida</h2>
+            <a href="#cierre" className="gold">
+              Ver cierre ↓
+            </a>
+          </div>
           <SaleShop filter={shop} value={branch} change={select} />
           <label>
             Barbero
@@ -98,28 +125,31 @@ export default function Register({ shop, data, charge, sales, show }) {
                   {count} × {x.name}
                 </span>
                 <b>{money(count * x.price)}</b>
-                <button
+                <Tap
                   type="button"
                   className="icon"
                   aria-label={'Quitar ' + x.name}
-                  onClick={() => edit(items.filter((_, i) => i !== items.indexOf(x)))}
+                  onClick={() => edit(cart.filter((_, i) => i !== cart.indexOf(x.id)))}
                 >
                   <Minus size={18} />
-                </button>
+                </Tap>
               </div>
             );
           })}
           <div className="options">
             {payments.map((m) => (
-              <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}>
+              <Tap key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}>
                 {m}
-              </button>
+              </Tap>
             ))}
           </div>
-          <button className="btn" disabled={!items.length}>
+          <Tap className="btn" disabled={!items.length}>
             Cobrar · {money(sum(items))}
-          </button>
+          </Tap>
         </form>
+      </div>
+      <div id="cierre">
+        <Closing {...{ data, save, shop, sales }} />
       </div>
       <section className="panel stack">
         <h2>Ventas de hoy</h2>

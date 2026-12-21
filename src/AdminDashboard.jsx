@@ -1,3 +1,8 @@
+import { Tap } from './Motion';
+import { Transition } from './Motion';
+import { Advance, Settlement, Customers } from './Management';
+import { balance } from './services/operations';
+import { stockChange } from './services/store';
 import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
@@ -70,9 +75,9 @@ function Login({ shop, change, login, server }) {
           </label>
         )}
         {error && <small role="alert">{error}</small>}
-        <button className="btn" disabled={busy}>
+        <Tap className="btn" disabled={busy}>
           {creating ? 'Crear clave e ingresar' : 'Ingresar al panel'}
-        </button>
+        </Tap>
         <a className="textlink" href="/">
           <ArrowLeft size={16} /> Volver a la web
         </a>
@@ -82,12 +87,6 @@ function Login({ shop, change, login, server }) {
 }
 function Payroll({ data, save, sales, shop }) {
   const [target, setTarget] = useState(null);
-  const pending = sales.filter((s) => s.barberId === target && !s.paid);
-  function settle() {
-    const ids = new Set(pending.map((t) => t.id));
-    save({ ...data, sales: data.sales.map((s) => (ids.has(s.id) ? { ...s, paid: Date.now() } : s)) });
-    setTarget(null);
-  }
   return (
     <div className="stack">
       <p>Comisión sobre servicios. Los productos se suman al neto del dueño, antes de otros gastos.</p>
@@ -100,7 +99,8 @@ function Payroll({ data, save, sales, shop }) {
               .filter((b) => b.shop === s.id)
               .map(({ name: barber, id, rate }) => {
                 const list = sales.filter((x) => x.barberId === id);
-                const due = commission(list.filter((x) => !x.paid));
+                const { due, gross, credit, pending } = balance(data, id);
+                const prior = pending.some((t) => t.sold !== day());
                 return (
                   <article className="panel stack" key={barber}>
                     <h3>
@@ -112,7 +112,10 @@ function Payroll({ data, save, sales, shop }) {
                       ['Facturado', money(total(list))],
                       ['Comisión · ' + rate + '%', money(commission(list))],
                       ['Neto dueño', money(total(list) - commission(list))],
-                      ['Liquidado', money(commission(list) - due)],
+                      ['Liquidado hoy', money(commission(list.filter((x) => x.paid)))],
+                      ...(prior ? [['Pendiente con días previos', money(gross)]] : []),
+                      ['Adelantos pendientes', money(credit)],
+                      ...(credit > gross ? [['Vale a favor de caja', money(credit - gross)]] : []),
                       ['Por pagar', money(due)],
                     ].map(([label, value]) => (
                       <div className="row spread" key={label}>
@@ -120,25 +123,16 @@ function Payroll({ data, save, sales, shop }) {
                         <b>{value}</b>
                       </div>
                     ))}
-                    <button className="outline" disabled={!due} onClick={() => setTarget(id)}>
-                      {due ? 'Liquidar turno' : 'Sin saldo pendiente'}
-                    </button>
+                    <Tap className="outline" disabled={!pending.length} onClick={() => setTarget(id)}>
+                      {pending.length ? 'Liquidar turno' : 'Sin saldo pendiente'}
+                    </Tap>
+                    <Advance data={data} save={save} barber={{ id, name: barber, shop: s.id }} />
                   </article>
                 );
               }),
         )}
       </div>
-      {target && (
-        <Modal
-          title={'Liquidar a ' + data.barbers.find((b) => b.id === target)?.name}
-          close={() => setTarget(null)}
-        >
-          <p>Se marcará como pagada la comisión pendiente de {cuts(pending)} cortes de hoy.</p>
-          <button className="btn" disabled={!commission(pending)} onClick={settle}>
-            Confirmar pago · {money(commission(pending))}
-          </button>
-        </Modal>
-      )}
+      {target && <Settlement data={data} save={save} id={target} close={() => setTarget(null)} />}
     </div>
   );
 }
@@ -148,6 +142,7 @@ const tabs = [
   ['Caja', Store],
   ['Liquidaciones', Wallet],
   ['Comprobantes', FileText],
+  ['Clientes', Users],
   ['Configuración', SettingsIcon],
 ];
 
@@ -196,7 +191,13 @@ export default function AdminDashboard({ data, save }) {
       (patch.voided && (prev.paid || !['Pendiente de conexión SUNAT', 'Interno'].includes(prev.status)))
     )
       return;
-    return save({ ...now, sales: now.sales.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
+    const products =
+      patch.voided && prev.stockApplied ? stockChange(now.products, prev.items, 1) : now.products;
+    return save({
+      ...now,
+      products,
+      sales: now.sales.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    });
   }
   async function issue(customer) {
     if (navigator.locks) return navigator.locks.request('kings-sale', () => commitOrder(customer));
@@ -222,15 +223,15 @@ export default function AdminDashboard({ data, save }) {
   return (
     <div className="admin">
       {error && (
-        <button className="alert" onClick={() => warn('')}>
+        <Tap className="alert" onClick={() => warn('')}>
           {error} ×
-        </button>
+        </Tap>
       )}
       <aside>
         <img className="logo" src="/logo.png" alt="King’s Barber Shop" />
         <nav>
           {tabs.map(([label, Icon], i) => (
-            <button
+            <Tap
               key={label}
               aria-pressed={tab === i}
               onClick={() => {
@@ -240,13 +241,13 @@ export default function AdminDashboard({ data, save }) {
             >
               <Icon size={20} />
               {label}
-            </button>
+            </Tap>
           ))}
         </nav>
         <a href="/">
           Web pública <ArrowUpRight size={17} />
         </a>
-        <button
+        <Tap
           onClick={() => {
             if (server)
               api({ action: 'logout' }).catch(() => warn('No se pudo cerrar la sesión del servidor.'));
@@ -256,7 +257,7 @@ export default function AdminDashboard({ data, save }) {
           }}
         >
           <LogOut size={17} /> Salir
-        </button>
+        </Tap>
       </aside>
       <main className="stack">
         <div className="row spread title">
@@ -266,22 +267,27 @@ export default function AdminDashboard({ data, save }) {
           </div>
           <Shops all value={shop} change={select} />
         </div>
-        {tab < 3 && (
-          <div className="stats">
-            {stats.map(([label, value, Icon]) => (
-              <div className="panel" key={label}>
-                <Icon className="gold" size={21} />
-                <small>{label}</small>
-                <b>{value}</b>
-              </div>
-            ))}
-          </div>
-        )}
-        {tab === 0 && <Queue key={shop} {...{ queue, data, save, shop, charge, sales, show }} />}
-        {tab === 1 && <Register key={shop + ':' + version} {...{ data, shop, charge, sales, show }} />}
-        {tab === 2 && <Payroll key={shop} {...{ data, save, sales, shop }} />}
-        {tab === 3 && <Documents {...{ data, shop, show }} create={() => open(1)} />}
-        {tab === 4 && <Settings {...{ data, save, server }} />}
+        <Transition page={tab}>
+          {tab < 3 && (
+            <div className="stats">
+              {stats.map(([label, value, Icon]) => (
+                <div className="panel" key={label}>
+                  <Icon className="gold" size={21} />
+                  <small>{label}</small>
+                  <b>{value}</b>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === 0 && <Queue key={shop} {...{ queue, data, save, shop, charge, sales, show }} />}
+          {tab === 1 && (
+            <Register key={shop + ':' + version} {...{ data, save, shop, charge, sales, show }} />
+          )}
+          {tab === 2 && <Payroll key={shop} {...{ data, save, sales, shop }} />}
+          {tab === 3 && <Documents {...{ data, shop, show }} create={() => open(1)} />}
+          {tab === 4 && <Customers data={data} shop={shop} />}
+          {tab === 5 && <Settings {...{ data, save, server }} />}
+        </Transition>
       </main>
       {order && <Checkout {...{ order, issue }} close={() => charge(null)} />}
       {selectedSale && (

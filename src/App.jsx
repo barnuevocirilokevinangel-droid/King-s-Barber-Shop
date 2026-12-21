@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { key, loadData, persist } from './services/store';
 import Public from './Public';
@@ -56,7 +57,9 @@ export default function App() {
           {error} ×
         </button>
       )}
-      <View data={data} save={save} />
+      <MotionConfig reducedMotion="user">
+        <View data={data} save={save} />
+      </MotionConfig>
     </Catalog.Provider>
   );
 }

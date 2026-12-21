@@ -1,5 +1,9 @@
 .public header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  transition:
+    background-color 0.24s,
+    border-color 0.24s;
   z-index: 4;
   background: #0b0b0b;
   border-bottom: 1px solid #ffffff14;
@@ -11,11 +15,11 @@
   color: #d6d2cd;
   font-weight: 550;
 }
-.public nav a:first-child {
+.public nav a[aria-current] {
   color: var(--gold);
   position: relative;
 }
-.public nav a:first-child:after {
+.public nav a[aria-current]:after {
   content: '';
   position: absolute;
   bottom: -10px;
@@ -60,7 +64,8 @@
 }
 .copy h1,
 .block > h2,
-.booking > div:first-child h2 {
+.booking > div:first-child h2,
+.story h2 {
   font:
     400 clamp(74px, 8.6vw, 117px) / 1.04 Anton,
     sans-serif;
@@ -105,50 +110,19 @@
 .rating svg {
   color: var(--gold);
 }
-#sedes {
-  background: #171715;
-  border-block: 1px solid #e6c17c2b;
-}
-#sedes .branches {
-  row-gap: 24px;
-  padding: 28px 0;
-}
-.branches button {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  text-align: left;
-  font-size: 21px;
-  padding: 0 12% 0 0;
-}
-.branches button + button {
-  padding: 0 0 0 12%;
-  border-left: 1px solid #ffffff25;
-}
-.branches svg {
-  color: var(--gold);
-}
-.pin {
-  display: grid;
-  place-items: center;
-  border: 1px solid #eaca8638;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: #edc47609;
-}
 .block {
   padding: 80px 0;
   border-bottom: 1px solid var(--line);
 }
 .block > h2,
-.booking > div:first-child h2 {
+.booking > div:first-child h2,
+.story h2 {
   font-size: clamp(40px, 5vw, 68px);
   margin: 16px 0 34px;
 }
 .public .booking {
   grid-template-columns: 4fr 5fr;
-  gap: 7%;
+  column-gap: 7%;
   align-items: start;
 }
 .booking p {
@@ -224,9 +198,6 @@ footer {
   .copy .heroBtn {
     margin: 20px 0;
   }
-  #sedes .branches {
-    padding: 22px 0;
-  }
 }
 @media (max-width: 850px) {
   .public .menu {
@@ -246,26 +217,19 @@ footer {
     background: #111;
     box-shadow: 0 20px 30px #0006;
   }
-  .public nav a:first-child:after {
+  .public nav a[aria-current]:after {
     display: none;
   }
   .public .booking {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-  .booking > div:first-child h2 {
+  .booking > div:first-child h2,
+  .story h2 {
     margin-bottom: 12px;
   }
   .block {
     padding: 45px 0;
-  }
-  .branches button {
-    font-size: 17px;
-    padding-right: 6%;
-    gap: 11px;
-  }
-  .branches button + button {
-    padding-left: 6%;
   }
 }
 @media (max-width: 720px) {
@@ -318,30 +282,7 @@ footer {
   .rating {
     justify-content: center;
   }
-  #sedes .branches {
-    grid-template-columns: 1fr;
-    padding: 0;
-  }
-  .branches button,
-  .branches button + button {
-    padding: 12px 0;
-    border: 0;
-  }
-  .branches button + button {
-    border-top: 1px solid var(--line);
-  }
-  .pin {
-    height: 40px;
-    width: 40px;
-  }
-  .steps button {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .steps span {
-    width: 21px;
-    height: 21px;
-  }
+
   .steps {
     gap: 4px;
   }
@@ -351,5 +292,286 @@ footer {
   .slots button {
     padding: 6px;
     font-size: 13px;
+  }
+}
+.public {
+  overflow-x: clip;
+}
+.public [id] {
+  scroll-margin-top: 88px;
+}
+.public header.glass {
+  background: #0b0b0bd9;
+  backdrop-filter: blur(14px);
+  border-color: #edc47628;
+}
+.pillars {
+  background: #171715;
+  border-block: 1px solid #e6c17c2b;
+}
+.pillars .wrap {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 28px 0;
+}
+.pillars .wrap > div {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 4px 24px;
+  justify-content: center;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.pillars .wrap > div + div {
+  border-left: 1px solid #ffffff20;
+}
+.pillars svg,
+.service-mark,
+.cost strong {
+  color: var(--gold);
+}
+.pillars span {
+  max-width: 170px;
+}
+.locations,
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
+  gap: 20px;
+}
+.lift {
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+@media (hover: hover) {
+  .lift:hover {
+    border-color: #dbb16b9c;
+    box-shadow: 0 7px 30px #b3832112;
+  }
+}
+.service {
+  display: grid;
+  align-items: center;
+  gap: 22px;
+  grid-template-columns: auto 1fr auto;
+  background: linear-gradient(110deg, #211f1c, #171717);
+}
+.service-mark {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  background: #edc4760b;
+  border: 1px solid #edc47640;
+  border-radius: 50%;
+}
+.cost strong {
+  font-weight: 750;
+  font-size: 25px;
+  letter-spacing: -0.04em;
+}
+.cost small,
+.opening {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #cdc7bb;
+}
+.service button {
+  grid-column: 1/-1;
+}
+@media (min-width: 915px) {
+  .service:only-child {
+    grid-template-columns: auto 1fr auto auto;
+    gap: 32px;
+    padding: 34px;
+  }
+  .service:only-child button {
+    grid-column: auto;
+  }
+  .service h3,
+  .locations h3 {
+    font-size: 25px;
+  }
+}
+.story {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+  align-items: center;
+}
+.story p {
+  white-space: pre-line;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.story figure {
+  margin: 0;
+  position: relative;
+  background: radial-gradient(ellipse at center, #594830, #201d18 60%, #131313);
+  border: 1px solid #c59b5a54;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 4px;
+}
+.story figure:after {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 1px solid #edc47660;
+  pointer-events: none;
+}
+.story img {
+  width: 100%;
+  height: clamp(370px, 35vw, 510px);
+  display: block;
+  object-fit: contain;
+  filter: sepia(0.23);
+  transform: scale(1.12);
+  transform-origin: 50% 35%;
+}
+.story figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  position: absolute;
+  inset: auto 0 0;
+  padding: 75px 20px 30px;
+  background: linear-gradient(transparent, #111 84%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.23em;
+  text-transform: uppercase;
+}
+.opening {
+  font-size: 14px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.location-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.foot {
+  display: grid;
+  grid-template-columns: 1.25fr 0.8fr 1fr 1fr;
+  gap: 35px;
+  padding: 22px 0 45px;
+}
+.foot > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.foot span {
+  text-wrap: balance;
+}
+.foot strong {
+  color: var(--gold);
+  font-size: 16px;
+  margin-bottom: 9px;
+}
+.foot a:hover {
+  color: white;
+}
+.foot .logo {
+  margin-top: -15px;
+}
+.copyright {
+  border-top: 1px solid var(--line);
+  padding-top: 23px;
+}
+@media (max-width: 1000px) {
+  .pillars .wrap > div {
+    font-size: 14px;
+    padding: 4px 13px;
+    gap: 10px;
+  }
+  .foot {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .story {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .story p {
+    font-size: 16px;
+  }
+  .story h2 {
+    margin-bottom: 19px;
+  }
+  .pillars .wrap {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 20px;
+  }
+  .pillars .wrap > div:nth-child(odd) {
+    border: 0;
+  }
+}
+@media (max-width: 720px) {
+  .public [id] {
+    scroll-margin-top: 68px;
+  }
+  .pillars .wrap {
+    padding: 21px 0;
+  }
+  .pillars .wrap > div {
+    padding: 2px 7px;
+    font-size: 13px;
+    gap: 9px;
+    justify-content: start;
+  }
+  .pillars .wrap > div:nth-child(even) {
+    padding-left: 14px;
+  }
+  .pillars svg {
+    width: 22px;
+  }
+  .service {
+    gap: 13px;
+  }
+  .service-mark {
+    width: 39px;
+    height: 39px;
+  }
+  .service-mark svg {
+    width: 20px;
+  }
+  .cost strong {
+    font-size: 21px;
+  }
+  .service h3 {
+    font-size: 18px;
+  }
+  .location-links {
+    gap: 8px;
+  }
+  .location-links .outline,
+  .location-links .btn {
+    padding: 11px 6px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .foot {
+    gap: 30px 18px;
+  }
+  .foot strong {
+    font-size: 14px;
+  }
+  .foot p,
+  .foot a,
+  .foot span {
+    font-size: 13px;
+  }
+  .foot .logo {
+    margin-top: -10px;
   }
 }
