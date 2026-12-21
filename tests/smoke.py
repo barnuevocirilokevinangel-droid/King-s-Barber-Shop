@@ -1,0 +1,131 @@
+"""Run after npm run preview -- --port 5194. Uses isolated browser storage and blocks outbound requests."""
+from pathlib import Path
+from secrets import token_hex
+from playwright.sync_api import sync_playwright, expect
+
+base = 'http://127.0.0.1:5194'
+shots = Path('node_modules/.kings-check')
+shots.mkdir(exist_ok=True)
+
+def check(p, name):
+    p.evaluate('document.fonts.ready')
+    p.wait_for_timeout(150)
+    p.screenshot(path=shots / f'{name}-{p.viewport_size["width"]}.png')
+    assert p.locator('body').inner_text().strip()
+    issues = p.evaluate("""() => [...document.querySelectorAll('body,main,button,select,article,nav,h1,h2,p,dialog,table,td,span,section,label')]
+    .filter(x => x.clientWidth && (x.scrollWidth > x.clientWidth+2 ||
+      (['hidden','clip'].includes(getComputedStyle(x).overflowY) && x.scrollHeight>x.clientHeight+3)))
+    .map(x=>[x.className,x.innerText.slice(0,40)])""")
+    print(name, issues, flush=True)
+    assert not issues
+
+def run(browser,width,height):
+    context=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce')
+    context.set_default_timeout(4000)
+    context.route('**/*',lambda route:route.continue_() if route.request.url.startswith(base+'/') else route.fulfill(body=''))
+    errors=[]
+    context.on('page',lambda p:p.on('pageerror',lambda e:errors.append(str(e))))
+    p=context.new_page()
+    def click(label):
+        p.get_by_text(label,exact=True).first.click()
+    def field(name,value):
+        p.locator(f'[name="{name}"]').fill(value)
+    def close():
+        p.locator('dialog .icon').click()
+    p.goto(base)
+    check(p,'hero')
+    p.goto(base+'/admin')
+    check(p,'login')
+    password=token_hex(10)
+    field('pin',password)
+    field('confirm',password)
+    click('Crear clave e ingresar')
+    p.locator('.stats').wait_for()
+    assert p.locator('.stats b').all_inner_texts()==['S/ 0','0','0','S/ 0']
+    check(p,'inicio')
+    click('Configuración')
+    for label,fields in [('barbero',{'rate':'45'}),('producto',{'price':'12.50'}),('servicio',{'price':'25','minutes':'30'}),('sede',{'address':token_hex(4)})]:
+        click(label.capitalize()+'s')
+        click('Añadir '+label)
+        field('name',label)
+        for key,value in fields.items():
+            field(key,value)
+        click('Guardar')
+        p.get_by_label('Editar '+label,exact=True).click()
+        field('name',label+' A')
+        click('Guardar')
+        if label in ('sede','servicio'):
+            p.get_by_label('Eliminar '+label+' A').click()
+            click('Confirmar eliminación')
+    click('Facturación electrónica')
+    check(p,'configuracion')
+    click('Resumen')
+    web=context.new_page()
+    web.goto(base)
+    web.locator('.booking .choice').first.click()
+    web.get_by_text('Elegir horario').click()
+    web.get_by_text('Mañana').click()
+    web.locator('.slots button:enabled').first.click()
+    web.locator('input[type=tel]').fill('9'+str(int(token_hex(4),16)).zfill(8)[:8])
+    web.get_by_placeholder('Nombre y apellido').fill(token_hex(4))
+    check(web,'horarios')
+    web.get_by_text('Confirmar y abrir WhatsApp').click()
+    click('Pasar a hoy')
+    click('Pasar a silla')
+    check(p,'cola')
+    click('Finalizar y cobrar')
+    p.locator('dialog select').first.select_option('B')
+    click('Confirmar cobro · S/ 15')
+    expect(p.locator('.ticket')).to_contain_text('B001-00000001')
+    expect(p.locator('.ticket')).to_contain_text('S/ 2.29')
+    check(p,'boleta')
+    p.pdf(path=shots/f'ticket-{width}.pdf',width='80mm',height='240mm',print_background=True)
+    close()
+    click('Comprobantes')
+    click('Nuevo comprobante')
+    click('producto A')
+    click('Yape')
+    check(p,'caja')
+    click('Cobrar · S/ 12.50')
+    p.locator('dialog select').select_option('F')
+    field('doc','1')
+    click('Confirmar cobro · S/ 12.50')
+    expect(p.locator('dialog input[name=doc]')).to_be_visible()
+    field('doc','20'+str(int(token_hex(5),16)).zfill(9)[:9])
+    field('customer',token_hex(4))
+    field('address',token_hex(5))
+    check(p,'factura')
+    click('Confirmar cobro · S/ 12.50')
+    expect(p.locator('.ticket')).to_contain_text('F001-00000001')
+    close()
+    click('Comprobantes')
+    check(p,'historial')
+    p.locator('main .pair select').select_option('F')
+    click('Ver ticket')
+    click('Anular comprobante')
+    p.locator('dialog input').fill('Duplicado')
+    click('Confirmar anulación')
+    expect(p.locator('.ticket')).to_contain_text('Anulado')
+    close()
+    click('Liquidaciones')
+    check(p,'pagos')
+    click('Liquidar turno')
+    click('Confirmar pago · S/ 6.75')
+    p.reload()
+    field('pin',password)
+    click('Ingresar al panel')
+    expect(p.locator('.stats b').first).to_have_text('S/ 15')
+    p.locator('.title select').select_option('1')
+    click('Caja')
+    click('producto A')
+    click('Cobrar · S/ 12.50')
+    click('Confirmar cobro · S/ 12.50')
+    expect(p.locator('.ticket')).to_contain_text('NV02-00000001')
+    assert not errors,errors
+    context.close()
+
+with sync_playwright() as playwright:
+    browser=playwright.chromium.launch(channel='chrome',headless=True)
+    for size in [(390,844),(1366,768)]:
+        run(browser,*size)
+    browser.close()

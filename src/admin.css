@@ -1,0 +1,397 @@
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 22px;
+  background: radial-gradient(ellipse at 50% 0%, #403121, transparent 70%), #0e0e0e;
+}
+.login .panel {
+  width: min(410px, 100%);
+  padding: 30px;
+  box-shadow: 0 20px 80px #0007;
+}
+.login img {
+  margin: auto;
+}
+.login h1 {
+  font-size: 29px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.admin {
+  display: grid;
+  grid-template-columns: 225px 1fr;
+}
+.admin aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #151514;
+  border-right: 1px solid var(--line);
+  padding: 22px 16px;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.admin aside img {
+  margin: 0 auto 28px;
+}
+.admin nav {
+  display: grid;
+  gap: 6px;
+  margin-bottom: auto;
+}
+.admin aside a,
+.admin aside button {
+  padding: 13px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  color: #d0ccc5;
+  font-weight: 600;
+}
+.admin aside [aria-pressed='true'],
+.admin aside button:hover,
+.admin aside a:hover {
+  color: var(--gold);
+  background: #32291b;
+}
+.admin main {
+  width: min(100%, 1380px);
+  margin: 0 auto;
+  padding: clamp(22px, 3vw, 48px);
+  gap: 24px;
+}
+.title select {
+  width: auto;
+  max-width: 100%;
+}
+.admin .eyebrow {
+  margin-bottom: 9px;
+  font-size: 11px;
+}
+.admin .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.admin .panel {
+  padding: clamp(16px, 1.6vw, 26px);
+}
+.stats small:not(:first-child) {
+  margin: 10px 0 3px;
+}
+.stats b {
+  font-size: clamp(21px, 2.2vw, 34px);
+  letter-spacing: -0.04em;
+}
+.admin .btn,
+.admin .outline {
+  font-size: 14px;
+  padding: 11px 13px;
+}
+.client,
+.history {
+  border-top: 1px solid var(--line);
+  padding: 17px 0;
+  font-size: 15px;
+  text-align: left;
+  width: 100%;
+}
+.client {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 100px 135px 172px;
+  gap: 14px;
+  align-items: center;
+}
+.client small,
+.history small {
+  font-size: 13px;
+}
+.client select {
+  font-size: 15px;
+}
+.client:last-child,
+.history:last-child {
+  padding-bottom: 0;
+}
+.history:hover {
+  color: var(--gold);
+}
+.admin .register {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.admin .register .choice {
+  padding: 12px;
+}
+.ticket {
+  padding: 18px 0;
+  border-block: 1px dashed #888;
+}
+@media (max-width: 1120px) {
+  .admin {
+    grid-template-columns: 1fr;
+  }
+  .admin aside {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 3%;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .admin aside img {
+    margin: 0;
+    width: 69px;
+    height: 60px;
+  }
+  .admin nav {
+    display: flex;
+    margin: 0;
+  }
+  .admin aside a,
+  .admin aside button {
+    gap: 6px;
+    font-size: 14px;
+    padding: 10px;
+  }
+}
+@media (max-width: 850px) {
+  .admin nav {
+    order: 5;
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .admin aside nav button {
+    flex-direction: column;
+    padding: 10px 0;
+    font-size: clamp(11px, 2.95vw, 14px);
+  }
+  .admin aside a {
+    margin-left: auto;
+  }
+  .admin .stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .admin main {
+    padding: 20px 4%;
+    gap: 16px;
+  }
+  .admin .register {
+    grid-template-columns: 1fr;
+  }
+  .admin .register > section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .admin .register .choice {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 14px;
+    padding: 10px;
+  }
+  .admin .register .choice span {
+    flex-basis: 100%;
+  }
+  .admin .register h2 {
+    font-size: 19px;
+  }
+  .client {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .client > div:nth-child(2) {
+    text-align: right;
+  }
+  .client .btn,
+  .client .outline {
+    padding: 10px 4px;
+    font-size: 13px;
+    gap: 4px;
+    min-height: 46px;
+  }
+  .admin .grid3 {
+    gap: 12px;
+  }
+  .admin h2 {
+    font-size: 20px;
+  }
+  .stats .panel {
+    padding: 14px;
+  }
+  .stats small:not(:first-child) {
+    margin: 4px 0;
+  }
+}
+@media (max-width: 500px) {
+  .title select {
+    width: 100%;
+  }
+  .admin aside nav button {
+    font-size: clamp(10px, 2.78vw, 13px);
+  }
+  .client {
+    grid-template-columns: 45% 1fr;
+  }
+  .client select {
+    padding: 8px;
+  }
+  .admin .pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.entry {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.alert {
+  position: fixed;
+  top: 20px;
+  left: 5%;
+  right: 5%;
+  padding: 20px;
+  background: #732b1d;
+  color: white;
+  z-index: 999;
+}
+.documents {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.documents td,
+.documents th {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 6px;
+}
+.ticket {
+  font: 13px/1.5 monospace;
+  text-align: center;
+  background: white;
+  color: black;
+  width: min(100%, 80mm);
+  margin: auto;
+  padding: 4mm;
+  flex-shrink: 0;
+}
+.ticket img {
+  display: block;
+  margin: auto;
+  width: 22mm;
+  filter: grayscale(1) brightness(0.55);
+}
+.ticket .line {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+  text-align: left;
+}
+.ticket .line b {
+  white-space: nowrap;
+}
+.ticket hr {
+  border: 0;
+  border-bottom: 1px dashed black;
+}
+.ticket svg {
+  display: block;
+  margin: auto;
+}
+dialog[open] > * {
+  flex-shrink: 0;
+}
+@media (max-width: 1050px) {
+  .admin nav {
+    flex-basis: 100%;
+    order: 5;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .admin aside a {
+    margin-left: auto;
+  }
+  .admin aside nav button {
+    flex: 1 1 28%;
+    font-size: 12px;
+  }
+  .documents,
+  .documents tbody,
+  .documents tr,
+  .documents td {
+    display: block;
+  }
+  .documents thead {
+    display: none;
+  }
+  .documents tr {
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .documents td {
+    border: 0;
+    padding: 0;
+  }
+  .documents td:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media print {
+  @page {
+    margin: 0;
+  }
+  html,
+  body,
+  body:has(dialog[open]) {
+    background: white;
+    color: black;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    color-scheme: light;
+  }
+  .admin {
+    display: block;
+  }
+  .admin > aside,
+  .admin > main,
+  dialog:has(.ticket) > :not(.ticket) {
+    display: none !important;
+  }
+  dialog[open]:has(.ticket) {
+    display: block;
+    position: static;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    width: 80mm;
+    max-width: none;
+    max-height: none;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  dialog::backdrop {
+    display: none;
+  }
+  .ticket {
+    width: 80mm;
+    border: 0;
+  }
+  .line {
+    break-inside: avoid;
+  }
+}
