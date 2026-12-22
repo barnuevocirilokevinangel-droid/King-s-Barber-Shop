@@ -20,7 +20,7 @@ function sale(data, items, patch = {}) {
     items,
     ...patch,
   };
-  return recordSale(data, order, { type: 'NV' });
+  return recordSale(data, order);
 }
 
 test('Arranque sin ventas y horario diario sin citas después del cierre', () => {

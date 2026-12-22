@@ -27,6 +27,8 @@ export function History({ sales, show }) {
 export default function Register({ shop, data, save, charge, sales, show }) {
   const { shops, barbers, services, products } = data;
   const [branch, select] = useState(shop === -1 ? shops[0].id : shop);
+  const [product, pickProduct] = useState('');
+  const [notice, tell] = useState('');
   const [cart, edit] = useState([]);
   const items = cart.map((id) => [...services, ...products].find((p) => p.id === id)).filter(Boolean);
   const quantity = (x) => items.filter((i) => i.id === x.id).length;
@@ -148,6 +150,63 @@ export default function Register({ shop, data, save, charge, sales, show }) {
           </Tap>
         </form>
       </div>
+      {products.length > 0 && (
+        <form
+          className="panel stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const input = new FormData(form);
+            const result = await save({
+              action: 'stock',
+              id: input.get('product'),
+              quantity: +input.get('quantity'),
+              shop: branch,
+            });
+            if (result) {
+              tell('Ingreso registrado · ' + input.get('quantity') + ' unidades');
+              form.reset();
+            }
+          }}
+        >
+          <h2>Ingresar stock</h2>
+          <SaleShop filter={shop} value={branch} change={select} />
+          <div className="pair">
+            <div className="stack">
+              Producto
+              <input type="hidden" name="product" value={product || products[0].id} />
+              {products.map((p, i) => (
+                <Tap
+                  type="button"
+                  key={p.id}
+                  className="choice"
+                  aria-pressed={product ? product === p.id : i === 0}
+                  onClick={() => {
+                    pickProduct(p.id);
+                    tell('');
+                  }}
+                >
+                  <span>{p.name}</span>
+                  <b>{p.stock} u.</b>
+                </Tap>
+              ))}
+            </div>
+            <label>
+              Unidades a sumar
+              <input
+                name="quantity"
+                required
+                type="number"
+                min="1"
+                max="999999"
+                onChange={() => tell('')}
+              />
+            </label>
+          </div>
+          <Tap className="outline">Registrar ingreso</Tap>
+          {notice && <small role="status">{notice}</small>}
+        </form>
+      )}
       <div id="cierre">
         <Closing {...{ data, save, shop, sales }} />
       </div>

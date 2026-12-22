@@ -1,8 +1,8 @@
 import { Tap } from './Motion';
 import { useState } from 'react';
 import { MessageCircle, Printer, Plus, Search, Wallet } from 'lucide-react';
-import { day, hour, money, payments, whatsapp } from './services/store';
-import { balance, cashReport, clients, expense, settle } from './services/operations';
+import { day, hour, cashStatus, money, payments, whatsapp } from './services/store';
+import { balance, cashReport, clients } from './services/operations';
 import { Modal, SaleShop } from './UI';
 
 export function Payment({ label = 'Medio de pago' }) {
@@ -21,18 +21,21 @@ export function Payment({ label = 'Medio de pago' }) {
 function Outflow({ data, save, shop, barber, close }) {
   const [branch, select] = useState(shop === -1 ? data.shops[0].id : shop);
   const [reason, set] = useState('');
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const amount = Number(form.get('amount'));
-    const record = expense(
-      branch,
-      barber ? 'Adelanto · ' + barber.name : reason.trim(),
-      amount,
-      form.get('method'),
-      barber ? { advance: barber.id, remaining: amount } : {},
-    );
-    if (save({ ...data, expenses: [...data.expenses, record] })) close();
+    if (
+      await save({
+        action: barber ? 'advance' : 'expense',
+        shop: branch,
+        concept: reason.trim(),
+        amount,
+        method: form.get('method'),
+        barber: barber?.id,
+      })
+    )
+      close();
   }
   return (
     <Modal title={barber ? 'Adelanto a ' + barber.name : 'Registrar egreso'} close={close}>
@@ -96,9 +99,17 @@ export function Settlement({ data, save, id, close }) {
     <Modal title={'Liquidar a ' + barber.name} close={close}>
       <form
         className="stack"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (save(settle(data, barber, new FormData(e.currentTarget).get('method')))) close();
+          if (
+            await save({
+              action: 'settle',
+              id,
+              method: new FormData(e.currentTarget).get('method') || 'Efectivo',
+              due,
+            })
+          )
+            close();
         }}
       >
         <div className="row spread">
@@ -122,6 +133,7 @@ export function Settlement({ data, save, id, close }) {
 export function Closing({ data, save, shop, sales }) {
   const [adding, open] = useState(false);
   const [counted, count] = useState('');
+  const [closed, setClosed] = useState('');
   const { rows, cash, spent, income, expenses } = cashReport(data, shop);
   const branch = data.shops.find((s) => s.id === shop)?.name || 'Todas las sedes';
   return (
@@ -173,15 +185,18 @@ export function Closing({ data, save, shop, sales }) {
               type="number"
               min="0"
               step=".01"
-              placeholder="Opcional"
+              placeholder="0.00"
               value={counted}
-              onChange={(e) => count(e.target.value)}
+              onChange={(e) => {
+                count(e.target.value);
+                setClosed('');
+              }}
             />
           </label>
           {counted !== '' && Number(counted) >= 0 && (
             <b>
-              Contado {money(Number(counted))} · Diferencia{' '}
-              {money((Math.round(Number(counted) * 100) - Math.round(cash * 100)) / 100)}
+              Contado {money(Number(counted))} ·{' '}
+              {cashStatus((Math.round(Number(counted) * 100) - Math.round(cash * 100)) / 100)}
             </b>
           )}
         </div>
@@ -209,6 +224,20 @@ export function Closing({ data, save, shop, sales }) {
         <Printer size={17} />
         Imprimir / Guardar reporte
       </Tap>
+      {shop === -1 ? (
+        <small>Selecciona una sede arriba para registrar el cierre.</small>
+      ) : (
+        <Tap
+          className="btn"
+          disabled={!counted || +counted < 0 || !!closed}
+          onClick={async () => {
+            if (await save({ action: 'close', shop, counted: +counted, expected: cash }))
+              setClosed('Cierre registrado · ' + hour());
+          }}
+        >
+          {closed || 'Registrar cierre de caja'}
+        </Tap>
+      )}
       {adding && <Outflow {...{ data, save, shop }} close={() => open(false)} />}
     </section>
   );

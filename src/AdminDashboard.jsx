@@ -2,10 +2,9 @@ import { Tap } from './Motion';
 import { Transition } from './Motion';
 import { Advance, Settlement, Customers } from './Management';
 import { balance } from './services/operations';
-import { stockChange } from './services/store';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
-  ArrowLeft,
+  ShieldCheck,
   LayoutDashboard,
   Wallet,
   Users,
@@ -18,73 +17,13 @@ import {
   Store,
   FileText,
 } from 'lucide-react';
-import { day, dateText, money, total, cuts, commission, recordSale, loadData } from './services/store';
-import { access, verify, firstUse, api } from './services/access';
-import { Shops, Modal } from './UI';
+import { day, dateText, money, total, cuts, commission } from './services/store';
+import { Shops } from './UI';
 import Queue from './Queue';
 import Register from './Register';
-import Documents, { Checkout, Ticket, transmit } from './Documents';
+import { Checkout, Ticket, Tickets, Audit } from './Tickets';
 import Settings from './Settings';
 
-function Login({ shop, change, login, server }) {
-  const [error, warn] = useState('');
-  const [creating] = useState(() => server === false && firstUse());
-  const [busy, set] = useState(false);
-  async function submit(e) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const pin = f.get('pin');
-    if (creating && f.get('confirm') !== pin) return warn('Las claves no coinciden.');
-    set(true);
-    try {
-      if (await verify(pin, server, creating)) login(true);
-      else warn('Clave incorrecta.');
-    } catch (err) {
-      warn(err.message);
-    } finally {
-      set(false);
-    }
-  }
-  return (
-    <main className="login">
-      <form className="panel stack" onSubmit={submit}>
-        <img className="logo" src="/logo.png" alt="King’s Barber Shop" />
-        <h1>Panel de gestión</h1>
-        {creating && (
-          <small>Primer acceso. Crea una clave de al menos 8 caracteres para este navegador.</small>
-        )}
-        <label>
-          Sede
-          <Shops all value={shop} change={change} />
-        </label>
-        <label>
-          Clave de acceso
-          <input
-            type="password"
-            name="pin"
-            minLength={8}
-            maxLength={128}
-            autoComplete={creating ? 'new-password' : 'current-password'}
-            required
-          />
-        </label>
-        {creating && (
-          <label>
-            Confirmar clave
-            <input type="password" name="confirm" autoComplete="new-password" required />
-          </label>
-        )}
-        {error && <small role="alert">{error}</small>}
-        <Tap className="btn" disabled={busy}>
-          {creating ? 'Crear clave e ingresar' : 'Ingresar al panel'}
-        </Tap>
-        <a className="textlink" href="/">
-          <ArrowLeft size={16} /> Volver a la web
-        </a>
-      </form>
-    </main>
-  );
-}
 function Payroll({ data, save, sales, shop }) {
   const [target, setTarget] = useState(null);
   return (
@@ -109,22 +48,34 @@ function Payroll({ data, save, sales, shop }) {
                     </h3>
                     {[
                       ['Cortes', cuts(list)],
-                      ['Facturado', money(total(list))],
-                      ['Comisión · ' + rate + '%', money(commission(list))],
-                      ['Neto dueño', money(total(list) - commission(list))],
-                      ['Liquidado hoy', money(commission(list.filter((x) => x.paid)))],
-                      ...(prior ? [['Pendiente con días previos', money(gross)]] : []),
-                      ['Adelantos pendientes', money(credit)],
-                      ...(credit > gross ? [['Vale a favor de caja', money(credit - gross)]] : []),
-                      ['Por pagar', money(due)],
+                      ['Vendido', money(total(list))],
+                      ...(rate == null
+                        ? [['Comisión', 'Por definir']]
+                        : [
+                            ['Comisión · ' + rate + '%', money(commission(list))],
+                            ['Neto dueño', money(total(list) - commission(list))],
+                            ['Liquidado hoy', money(commission(list.filter((x) => x.paid)))],
+                            ...(prior ? [['Pendiente con días previos', money(gross)]] : []),
+                            ['Adelantos pendientes', money(credit)],
+                            ...(credit > gross ? [['Vale a favor de caja', money(credit - gross)]] : []),
+                            ['Por pagar', money(due)],
+                          ]),
                     ].map(([label, value]) => (
                       <div className="row spread" key={label}>
                         <span>{label}</span>
                         <b>{value}</b>
                       </div>
                     ))}
-                    <Tap className="outline" disabled={!pending.length} onClick={() => setTarget(id)}>
-                      {pending.length ? 'Liquidar turno' : 'Sin saldo pendiente'}
+                    <Tap
+                      className="outline"
+                      disabled={!pending.length || rate == null}
+                      onClick={() => setTarget(id)}
+                    >
+                      {rate == null
+                        ? 'Define la comisión'
+                        : pending.length
+                          ? 'Liquidar turno'
+                          : 'Sin saldo pendiente'}
                     </Tap>
                     <Advance data={data} save={save} barber={{ id, name: barber, shop: s.id }} />
                   </article>
@@ -141,33 +92,20 @@ const tabs = [
   ['Resumen', LayoutDashboard],
   ['Caja', Store],
   ['Liquidaciones', Wallet],
-  ['Comprobantes', FileText],
+  ['Tickets / Ventas', FileText],
   ['Clientes', Users],
   ['Configuración', SettingsIcon],
+  ['Auditoría', ShieldCheck],
 ];
 
-export default function AdminDashboard({ data, save }) {
-  const [auth, login] = useState(false);
-  const [server, connect] = useState(null);
+export default function AdminDashboard({ data, save, logout }) {
+  const owner = data.actor.role === 'Dueño';
   const [selected, select] = useState(-1);
   const shop = data.shops.some((x) => x.id === selected) ? selected : -1;
   const [tab, open] = useState(0);
   const [order, charge] = useState(null);
   const [ticket, pick] = useState(null);
   const [version, refresh] = useState(0);
-  const [error, warn] = useState('');
-  useEffect(() => {
-    access()
-      .then((s) => {
-        connect(s.enabled);
-        login(!!s.logged);
-      })
-      .catch(() => connect('error'));
-  }, []);
-  if (server === null) return <main className="login">Comprobando acceso…</main>;
-  if (server === 'error')
-    return <main className="login">Servicio de acceso no disponible. Recarga la página.</main>;
-  if (!auth) return <Login {...{ shop, change: select, login, server }} />;
   const here = (t) => shop === -1 || t.shop === shop;
   const sales = data.sales.filter((t) => !t.voided && here(t) && t.sold === day());
   const queue = data.queue.filter(here);
@@ -180,89 +118,70 @@ export default function AdminDashboard({ data, save }) {
   ];
   const show = (s) => pick(s.id);
   const selectedSale = data.sales.find((s) => s.id === ticket);
-  function update(id, patch) {
-    const now = loadData();
-    const prev = now.sales.find((s) => s.id === id);
-    if (patch.status === 'Listo para envío SUNAT' && prev?.status !== 'Pendiente de conexión SUNAT')
-      return;
-    if (
-      !prev ||
-      prev.voided ||
-      (patch.voided && (prev.paid || !['Pendiente de conexión SUNAT', 'Interno'].includes(prev.status)))
-    )
-      return;
-    const products =
-      patch.voided && prev.stockApplied ? stockChange(now.products, prev.items, 1) : now.products;
-    return save({
-      ...now,
-      products,
-      sales: now.sales.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+  async function issue() {
+    const result = await save({
+      action: 'sale',
+      order: { ...order, items: order.items.map((x) => x.id) },
+      total: order.items.reduce((s, i) => s + Math.round(i.price * 100), 0) / 100,
     });
-  }
-  async function issue(customer) {
-    if (navigator.locks) return navigator.locks.request('kings-sale', () => commitOrder(customer));
-    return commitOrder(customer);
-  }
-  async function commitOrder(customer) {
-    try {
-      const latest = loadData();
-      if (latest.revision !== data.revision)
-        throw Error('Los datos cambiaron. Revisa el pedido antes de cobrar.');
-      const next = recordSale(latest, order, customer);
-      if (!save(next)) return;
-      const sale = next.sales[0];
+    if (result) {
       charge(null);
-      show(sale);
+      pick(result.id);
       refresh((n) => n + 1);
-      await transmit(sale, server, update);
-    } catch (e) {
-      warn(e.message);
-      charge(null);
     }
   }
+  const alerts = [
+    [data.barbers.filter((b) => here(b) && b.rate == null).length, 'Comisiones por definir', 5],
+    [
+      data.products
+        .filter((p) => p.stock <= Math.max(3, p.minimum))
+        .map((p) => p.name + ' (' + p.stock + ')')
+        .join(', '),
+      'Stock bajo',
+      5,
+    ],
+    [queue.filter((q) => !q.confirmed).length, 'Reservas por confirmar', 0],
+    [
+      data.barbers.filter((b) => here(b) && balance(data, b.id).pending.length).length,
+      'Liquidaciones pendientes',
+      2,
+    ],
+  ].filter(([value]) => !!value);
   return (
     <div className="admin">
-      {error && (
-        <Tap className="alert" onClick={() => warn('')}>
-          {error} ×
-        </Tap>
-      )}
       <aside>
         <img className="logo" src="/logo.png" alt="King’s Barber Shop" />
         <nav>
-          {tabs.map(([label, Icon], i) => (
-            <Tap
-              key={label}
-              aria-pressed={tab === i}
-              onClick={() => {
-                open(i);
-                window.scrollTo(0, 0);
-              }}
-            >
-              <Icon size={20} />
-              {label}
-            </Tap>
-          ))}
+          {tabs.map(
+            ([label, Icon], i) =>
+              (owner || [0, 1, 3].includes(i)) && (
+                <Tap
+                  key={label}
+                  aria-pressed={tab === i}
+                  onClick={() => {
+                    open(i);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <Icon size={20} />
+                  {label}
+                </Tap>
+              ),
+          )}
         </nav>
         <a href="/">
           Web pública <ArrowUpRight size={17} />
         </a>
-        <Tap
-          onClick={() => {
-            if (server)
-              api({ action: 'logout' }).catch(() => warn('No se pudo cerrar la sesión del servidor.'));
-            select(-1);
-            open(0);
-            login(false);
-          }}
-        >
+        <Tap onClick={logout}>
           <LogOut size={17} /> Salir
         </Tap>
       </aside>
       <main className="stack">
         <div className="row spread title">
           <div>
-            <div className="eyebrow">Hoy · {dateText(day())}</div>
+            <div className="eyebrow">
+              {data.actor.user} · {data.actor.role} · {dateText(day())}
+            </div>
             <h1>{tab ? tabs[tab][0] : 'Resumen del día'}</h1>
           </div>
           <Shops all value={shop} change={select} />
@@ -279,20 +198,36 @@ export default function AdminDashboard({ data, save }) {
               ))}
             </div>
           )}
+          {owner && tab === 0 && alerts.length > 0 && (
+            <section className="panel stack">
+              <h2>Por revisar</h2>
+              {alerts.map(([value, label, index]) => (
+                <Tap
+                  key={label}
+                  className="row spread"
+                  onClick={() =>
+                    index ? open(index) : document.querySelector('.client')?.scrollIntoView()
+                  }
+                >
+                  {label}
+                  <b className="gold">{value}</b>
+                </Tap>
+              ))}
+            </section>
+          )}
           {tab === 0 && <Queue key={shop} {...{ queue, data, save, shop, charge, sales, show }} />}
           {tab === 1 && (
             <Register key={shop + ':' + version} {...{ data, save, shop, charge, sales, show }} />
           )}
-          {tab === 2 && <Payroll key={shop} {...{ data, save, sales, shop }} />}
-          {tab === 3 && <Documents {...{ data, shop, show }} create={() => open(1)} />}
-          {tab === 4 && <Customers data={data} shop={shop} />}
-          {tab === 5 && <Settings {...{ data, save, server }} />}
+          {owner && tab === 2 && <Payroll key={shop} {...{ data, save, sales, shop }} />}
+          {tab === 3 && <Tickets {...{ data, shop, show, owner }} />}
+          {owner && tab === 4 && <Customers data={data} shop={shop} />}
+          {owner && tab === 5 && <Settings {...{ data, save }} />}
+          {owner && tab === 6 && <Audit {...{ data, shop }} />}
         </Transition>
       </main>
       {order && <Checkout {...{ order, issue }} close={() => charge(null)} />}
-      {selectedSale && (
-        <Ticket sale={selectedSale} close={() => pick(null)} {...{ server, update, data }} />
-      )}
+      {selectedSale && <Ticket sale={selectedSale} close={() => pick(null)} {...{ owner, save }} />}
     </div>
   );
 }

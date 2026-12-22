@@ -275,7 +275,10 @@ export default function Public({ data, save }) {
               Separa tu <em>silla</em>
             </h2>
             <p>
-              Elige dónde, con quién y a qué hora. Registra tu cita y comparte los detalles por WhatsApp.
+              Elige dónde, con quién y a qué hora.{' '}
+              {data.offline
+                ? 'Solicita tu cita por WhatsApp.'
+                : 'Registra tu cita y comparte los detalles por WhatsApp.'}
             </p>
             <small>Confirma la disponibilidad con tu sede por WhatsApp.</small>
           </div>

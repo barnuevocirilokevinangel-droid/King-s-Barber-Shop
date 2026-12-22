@@ -32,6 +32,7 @@
   position: sticky;
   top: 0;
   height: 100dvh;
+  overflow-y: auto;
 }
 .admin aside img {
   margin: 0 auto 28px;
@@ -310,7 +311,7 @@
 dialog[open] > * {
   flex-shrink: 0;
 }
-@media (max-width: 1050px) {
+@media (max-width: 1120px) {
   .admin nav {
     flex-basis: 100%;
     order: 5;
@@ -519,5 +520,29 @@ textarea {
   }
   .report .ledger {
     font-size: 14px;
+  }
+}
+.admin summary,
+dialog summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.admin .entry small {
+  margin-top: 6px;
+}
+.admin .entry p {
+  margin: 6px 0;
+}
+.admin .client .textlink {
+  font-size: 13px;
+  margin-block: 6px;
+}
+.admin aside button {
+  line-height: 1.2;
+}
+@media (max-width: 600px) {
+  .admin aside nav button {
+    flex-basis: 23%;
+    padding: 10px 2px;
   }
 }

@@ -1,7 +1,7 @@
 import { Tap } from './Motion';
 import { useState } from 'react';
 import { Plus, Armchair, Check } from 'lucide-react';
-import { day, dateText, money, sum, payments, uid } from './services/store';
+import { day, dateText, money, sum, payments, slotsFor } from './services/store';
 import { Modal, SaleShop, Phone } from './UI';
 import { History } from './Register';
 
@@ -18,14 +18,14 @@ function WalkIn({ shop, close, add, data }) {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           add({
-            id: uid(),
+            action: 'book',
             shop: branch,
             name: name.trim(),
             phone,
-            source: form.get('source'),
-            date: day(),
+            time: form.get('time') || null,
+            date: form.get('time') ? form.get('date') : day(),
             barber: form.get('barber'),
-            items: [services[form.get('service')]],
+            items: [form.get('service')],
           });
         }}
       >
@@ -34,6 +34,7 @@ function WalkIn({ shop, close, add, data }) {
           <input
             required
             maxLength={60}
+            name="name"
             value={name}
             onChange={(e) => edit(e.target.value)}
             placeholder="Nombre del cliente"
@@ -48,7 +49,7 @@ function WalkIn({ shop, close, add, data }) {
           Servicio
           <select required name="service">
             {services.map((s, i) => (
-              <option key={s.name} value={i}>
+              <option key={s.name} value={s.id}>
                 {s.name} · {money(s.price)}
               </option>
             ))}
@@ -68,13 +69,19 @@ function WalkIn({ shop, close, add, data }) {
             </select>
           </label>
           <label>
-            Origen
-            <select name="source">
-              <option>Presencial</option>
-              <option>Web</option>
+            Horario
+            <select name="time" key={branch}>
+              <option value="">Presencial</option>
+              {slotsFor(shops.find((x) => x.id === branch)).map((h) => (
+                <option key={h}>{h}</option>
+              ))}
             </select>
           </label>
         </div>
+        <label>
+          Fecha de reserva · Presencial siempre es hoy
+          <input name="date" type="date" min={day()} defaultValue={day()} required />
+        </label>
         <Tap className="btn" disabled={!name.trim()}>
           Añadir a la cola
         </Tap>
@@ -88,9 +95,8 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
   const [adding, setAdding] = useState(false);
   const [history, setHistory] = useState(false);
   const busy = (b) => queue.some((t) => t.barber === b && t.started);
-  function update(q, patch) {
-    save({ ...data, queue: data.queue.map((x) => (x.id === q.id ? { ...x, ...patch } : x)) });
-  }
+  const [methods, setMethods] = useState({});
+  const update = (q, step, fields = {}) => save({ action: 'queue', id: q.id, step, ...fields });
   const today = queue.filter((q) => q.date <= day());
   const upcoming = queue
     .filter((q) => q.date > day())
@@ -106,17 +112,39 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
             {q.source} · {shops.find((s) => s.id === q.shop)?.name}
             {q.phone && ' · ' + q.phone}
           </small>
-          {q.items
-            .filter((item) => !item.minutes)
-            .map((item) => (
+          <small>
+            Creado por {q.creadoPor} · {q.fechaHoraCreacion}
+          </small>
+          <div className="row">
+            {!q.confirmed && (
+              <Tap className="textlink" onClick={() => update(q, 'confirm')}>
+                Confirmar reserva
+              </Tap>
+            )}
+            {data.actor.role === 'Dueño' && (
               <Tap
                 className="textlink"
-                key={item.id}
-                onClick={() => update(q, { items: q.items.filter((i) => i.id !== item.id) })}
+                onClick={() => {
+                  const reason = prompt('Motivo obligatorio para cancelar la reserva de ' + q.name);
+                  if (reason?.trim()) save({ action: 'cancel', id: q.id, reason });
+                }}
               >
-                Quitar {item.name}
+                Cancelar
               </Tap>
-            ))}
+            )}
+          </div>
+          {!q.started &&
+            q.items
+              .filter((item) => !item.minutes)
+              .map((item) => (
+                <Tap
+                  className="textlink"
+                  key={item.id}
+                  onClick={() => update(q, 'removeProduct', { product: item.id })}
+                >
+                  Quitar {item.name}
+                </Tap>
+              ))}
           <small>
             {q.items.map((x) => x.name).join(' + ')} · {money(sum(q.items))}
           </small>
@@ -137,14 +165,14 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
           <>
             <select
               aria-label="Método de pago"
-              value={q.method || payments[0]}
-              onChange={(e) => update(q, { method: e.target.value })}
+              value={methods[q.id] || payments[0]}
+              onChange={(e) => setMethods({ ...methods, [q.id]: e.target.value })}
             >
               {payments.map((m) => (
                 <option key={m}>{m}</option>
               ))}
             </select>
-            <Tap className="btn" onClick={() => charge({ ...q, method: q.method || payments[0] })}>
+            <Tap className="btn" onClick={() => charge({ ...q, method: methods[q.id] || payments[0] })}>
               <Check size={16} /> Finalizar y cobrar
             </Tap>
           </>
@@ -153,7 +181,7 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
             <select
               aria-label="Asignar barbero"
               value={q.barber}
-              onChange={(e) => update(q, { barber: e.target.value })}
+              onChange={(e) => update(q, 'assign', { barber: e.target.value })}
             >
               {!q.barber && <option value="">Por asignar</option>}
               {barbers
@@ -180,11 +208,11 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
             </select>
             <Tap
               className="outline"
-              disabled={!future && (occupied || !q.barber)}
-              onClick={() => update(q, future ? { date: day(), time: null } : { started: Date.now() })}
+              disabled={future || occupied || !q.barber}
+              onClick={() => update(q, 'chair')}
             >
               <Armchair size={17} />
-              {future ? 'Pasar a hoy' : occupied ? 'Silla ocupada' : 'Pasar a silla'}
+              {future ? 'Programada' : occupied ? 'Silla ocupada' : 'Pasar a silla'}
             </Tap>
           </>
         )}
@@ -231,8 +259,8 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
         <WalkIn
           {...{ shop, data }}
           close={() => setAdding(false)}
-          add={(q) => {
-            if (!save({ ...data, queue: [...data.queue, q] })) return;
+          add={async (q) => {
+            if (!(await save(q))) return;
             setAdding(false);
             setHistory(false);
           }}

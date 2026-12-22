@@ -2,7 +2,7 @@ import { Tap } from './Motion';
 import { Transition } from './Motion';
 import { useState } from 'react';
 import { ArrowRight, ArrowLeft, MapPin, Scissors, Check, X, MessageCircle } from 'lucide-react';
-import { day, dateText, slotsFor, money, sum, unavailable, uid, whatsapp } from './services/store';
+import { day, dateText, slotsFor, money, sum, unavailable, whatsapp } from './services/store';
 import { Phone } from './UI';
 
 export default function Booking({
@@ -21,7 +21,7 @@ export default function Booking({
   const { shops, services } = data;
   const branch = shops.find((s) => s.id === shop);
   const team = data.barbers.filter((b) => b.shop === shop);
-  if (!team.length) team.push({ id: '', name: 'Por asignar' });
+
   const slots = slotsFor(branch);
   const service = services.find((s) => s.id === selected) || services[0];
   const [index, setIndex] = useState(0);
@@ -36,53 +36,54 @@ export default function Booking({
   const barber = employee?.id;
   const items = [service, ...extras];
   const ready = slots.includes(time) && !unavailable(data, barber, date, time, shop);
-  function confirm(e) {
+  async function confirm(e) {
     e.preventDefault();
     if (!ready || !name.trim()) return;
     const booking = {
-      id: uid(),
-      source: 'Web',
+      action: 'book',
       shop,
       barber,
-      items,
+      items: items.map((x) => x.id),
       date,
       time,
       name: name.trim(),
       phone,
     };
-    if (!save({ ...data, queue: [...data.queue, booking] })) return;
-    const message =
-      "¡Hola, King's! Soy " +
-      booking.name +
-      ' (' +
-      phone +
-      '). Quisiera confirmar mi cita en ' +
-      branch.name +
-      ' · ' +
-      branch.address +
-      ' para el ' +
-      dateText(date) +
-      ' a las ' +
-      time +
-      ' · Barbero: ' +
-      employee.name +
-      '. Pedido: ' +
-      items.map((x) => x.name).join(' + ') +
-      '. Total: ' +
-      money(sum(items)) +
-      '.';
+    const popup = window.open('about:blank', '_blank');
+    if (popup) popup.opener = null;
+    const response = data.offline ? {} : await save(booking);
+    if (!response) {
+      popup?.close();
+      return;
+    }
+    const message = [
+      'Hola, King’s. Quiero confirmar mi reserva.',
+      'Sede: ' + branch.name,
+      'Servicio: ' + items.map((x) => x.name).join(' + '),
+      'Barbero: ' + employee.name,
+      'Fecha: ' + date,
+      'Hora: ' + time,
+      'Cliente: ' + booking.name,
+      'WhatsApp: +51' + phone,
+      'Total: ' + money(sum(items)),
+      ...(response.id ? ['Reserva: ' + response.id] : []),
+    ].join('\n');
     const link = whatsapp(branch.phone, message);
-    setDone({ message, link });
+    setDone({ message, link, offline: data.offline });
     clear();
     go(3);
-    window.open(link, '_blank', 'noopener,noreferrer');
+    if (popup) popup.location.replace(link);
   }
   if (step === 3 && done)
     return (
       <div className="panel stack">
         <Check className="gold" size={38} />
-        <h3>Solicitud registrada en este dispositivo</h3>
-        <p>{done.message}</p>
+        <h3>
+          {done.offline
+            ? 'Envía tu solicitud por WhatsApp'
+            : 'Reserva registrada · Pendiente de confirmación'}
+        </h3>
+        <p style={{ whiteSpace: 'pre-line' }}>{done.message}</p>
         <a className="btn" href={done.link} target="_blank" rel="noreferrer">
           <MessageCircle /> Abrir WhatsApp
         </a>
@@ -101,6 +102,12 @@ export default function Booking({
     );
   return (
     <div className="panel stack">
+      {data.offline && (
+        <small className="gold">
+          Elige tu horario preferido y envía la solicitud por WhatsApp. El local confirmará la
+          disponibilidad.
+        </small>
+      )}
       <div className="steps">
         {['Sede', 'Servicio', 'Horario'].map((title, i) => (
           <Tap
@@ -268,7 +275,7 @@ export default function Booking({
               <b className="gold">{money(sum(items))}</b>
             </div>
             <Tap className="btn" disabled={!ready || !name.trim()}>
-              <MessageCircle /> Confirmar y abrir WhatsApp
+              <MessageCircle /> {data.offline ? 'Solicitar por WhatsApp' : 'Confirmar y abrir WhatsApp'}
             </Tap>
           </form>
         )}

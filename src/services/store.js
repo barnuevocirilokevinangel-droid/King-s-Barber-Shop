@@ -23,7 +23,6 @@ export const schedule = (shop) => {
   const format = (h) => (h % 12 || 12) + (h < 12 ? '\u00a0a.\u00a0m.' : '\u00a0p.\u00a0m.');
   return 'Todos los días · ' + format(shop.open) + ' a ' + format(shop.close);
 };
-export const key = 'kings:shop:v2';
 export const uid = () => crypto.randomUUID();
 export const payments = ['Efectivo', 'Yape', 'Plin', 'Tarjeta'];
 export const money = (n) => 'S/ ' + n.toFixed(2).replace(/\.00$/, '');
@@ -59,13 +58,11 @@ export const unavailable = (data, barber, date, time, shop) =>
   );
 export const whatsapp = (number, msg) =>
   'https://wa.me/' + (number ? '51' + number : '') + '?text=' + encodeURIComponent(msg);
-export const types = { B: 'Boleta de venta', F: 'Factura', NV: 'Nota de venta interna' };
-export function series(id) {
-  return {
-    B: 'B' + String(id + 1).padStart(3, '0'),
-    F: 'F' + String(id + 1).padStart(3, '0'),
-    NV: 'NV' + String(id + 1).padStart(2, '0'),
-  };
+
+export function seedTeam() {
+  return ['Cristóbal', 'Rey', 'Jean', 'Caleb', 'Anthony', 'Luis', 'Alexis', 'Cristhian'].map(
+    (name, i) => ({ id: 'barber-' + (i + 1), name, shop: i < 4 ? 0 : 1, rate: null, active: true }),
+  );
 }
 export function initial() {
   return {
@@ -77,20 +74,18 @@ export function initial() {
         name: 'Nuevo Chimbote',
         address: 'Av. Pacífico',
         reference: 'Frente al BCP',
-        phone: '',
+        phone: '995239291',
         open: 9,
         close: 22,
-        series: series(0),
       },
       {
         id: 1,
         name: 'Chimbote Centro',
         address: 'Jr. Manuel Villavicencio',
         reference: 'Al lado de Plaza Santander',
-        phone: '',
+        phone: '995239291',
         open: 9,
         close: 22,
-        series: series(1),
       },
     ],
     services: [
@@ -107,65 +102,27 @@ export function initial() {
     queue: [],
     sales: [],
     expenses: [],
+    audit: [],
     story: defaultStory,
-    issuer: { ruc: '', name: '', address: '', provider: 'Nubefact', endpoint: '', personaId: '' },
   };
 }
-export function loadData() {
-  const raw = localStorage.getItem(key);
-  if (!raw) return initial();
-  const data = JSON.parse(raw);
-  if (
-    !Array.isArray(data.shops) ||
-    !data.shops.length ||
-    !['barbers', 'services', 'products', 'queue', 'sales'].every((k) => Array.isArray(data[k]))
-  )
-    throw Error('Datos locales ilegibles');
-  return {
-    ...data,
-    story: data.story || defaultStory,
-    expenses: data.expenses || [],
-    shops: data.shops.map((s) => ({ open: 9, close: 22, ...s })),
-    products: data.products.map((p) => ({ stock: 0, minimum: 0, ...p })),
-  };
-}
-export function persist(next) {
-  const current = loadData();
-  if (next.revision !== current.revision)
-    throw Error('Otra pestaña actualizó los datos. Revisa la operación e inténtalo de nuevo.');
-  const updated = { ...next, revision: current.revision + 1 };
-  localStorage.setItem(key, JSON.stringify(updated));
-  return updated;
-}
-export function recordSale(data, order, customer) {
+export function recordSale(data, order, number = 1) {
   const branch = data.shops.find((s) => s.id === order.shop);
   const employee = data.barbers.find((b) => b.id === order.barber && b.shop === order.shop);
   if (!branch || (!employee && order.items.some((x) => x.minutes)))
     throw Error('Asigna un barbero de la sede.');
-  if (
-    data.sales.some((s) => s.id === order.id) ||
-    (order.started && !data.queue.some((q) => q.id === order.id))
-  )
-    throw Error('Esta atención ya se cobró.');
-  const series = branch.series[customer.type];
-  const number = data.sales.reduce((n, t) => (t.series === series ? Math.max(n, t.number) : n), 0) + 1;
-  if (number > 99999999) throw Error('Serie agotada. Configura una nueva.');
   const sale = {
     ...order,
-    stockApplied: true,
-    name: order.name || customer.customer,
-    ...customer,
-    series,
-    number,
-    code: series + '-' + String(number).padStart(8, '0'),
+    name: order.name || 'Cliente Varios',
     branch,
-    issuer: data.issuer,
+    code: 'T' + String(branch.id + 1).padStart(3, '0') + '-' + String(number).padStart(4, '0'),
     barberId: employee?.id || '',
     barber: employee?.name || 'Mostrador',
-    rate: employee?.rate || 0,
+    rate: employee ? employee.rate : 0,
     sold: day(),
     at: hour(),
-    status: customer.type === 'NV' ? 'Interno' : 'Pendiente de conexión SUNAT',
+    paid: false,
+    voided: false,
   };
   return {
     ...data,
@@ -174,3 +131,12 @@ export function recordSale(data, order, customer) {
     sales: [sale, ...data.sales],
   };
 }
+export const dateTime = (ms) =>
+  new Date(ms - 5 * 3600000)
+    .toISOString()
+    .slice(0, 16)
+    .replace(/(\d+)-(\d+)-(\d+)T/, '$3/$2/$1 ');
+export const cashStatus = (difference) =>
+  difference === 0
+    ? 'Cuadra'
+    : (difference > 0 ? 'Sobrante (+' : 'Faltante (−') + money(Math.abs(difference)) + ')';
