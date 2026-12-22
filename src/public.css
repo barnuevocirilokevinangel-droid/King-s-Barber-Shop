@@ -334,7 +334,6 @@ footer {
 .pillars span {
   max-width: 170px;
 }
-.locations,
 .service-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
@@ -392,7 +391,7 @@ footer {
     grid-column: auto;
   }
   .service h3,
-  .locations h3 {
+  .location-card h3 {
     font-size: 25px;
   }
 }
@@ -453,6 +452,45 @@ footer {
   border-top: 1px solid var(--line);
   padding-top: 18px;
 }
+.location-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 20px 35px;
+  padding: clamp(20px, 3.5vw, 48px);
+  background: linear-gradient(115deg, #272119, #181818 62%);
+  border-color: #edc47644;
+}
+.location-card .row {
+  gap: 18px;
+}
+.location-card .row small {
+  margin-top: 5px;
+}
+.location-card .location-links {
+  grid-area: 1/2/3/3;
+}
+@media (max-width: 960px) {
+  .location-card {
+    grid-template-columns: 1fr;
+  }
+  .location-card .location-links {
+    grid-area: auto;
+  }
+}
+@media (max-width: 600px) {
+  .location-card .row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+  }
+  .location-card .location-links {
+    grid-template-columns: 1fr;
+  }
+  .foot > div:first-child {
+    grid-column: 1/-1;
+  }
+}
 .location-links {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -460,7 +498,7 @@ footer {
 }
 .foot {
   display: grid;
-  grid-template-columns: 1.25fr 0.8fr 1fr 1fr;
+  grid-template-columns: 1.25fr 0.8fr 1fr;
   gap: 35px;
   padding: 22px 0 45px;
 }
@@ -573,5 +611,27 @@ footer {
   }
   .foot .logo {
     margin-top: -10px;
+  }
+}
+@media (max-width: 580px) {
+  .booking .steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 3px;
+  }
+  .booking .steps button {
+    flex-direction: column;
+    font-size: 13px;
+    padding: 0;
+  }
+}
+.booking .team-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 1100px) {
+  .booking .team-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

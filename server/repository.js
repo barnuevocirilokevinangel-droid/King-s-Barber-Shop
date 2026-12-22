@@ -8,11 +8,11 @@ async function prepare(db) {
   const { settings, signal } = refs(db);
   await db.runTransaction(async (tx) => {
     if ((await tx.get(settings)).exists) return;
-    const { shops, nextShop, services, story, products } = initial();
+    const { shops, services, story, products } = initial();
     if ((await tx.get(db.collection('barbers').limit(1))).empty) {
       for (const person of seedTeam()) tx.create(db.doc('barbers/' + person.id), person);
     }
-    tx.create(settings, { shops, nextShop, services, story, products, counters: {}, revision: 0 });
+    tx.create(settings, { shops, services, story, products, counters: {}, revision: 0 });
     tx.set(signal, { revision: 0 });
   });
 }
@@ -167,10 +167,10 @@ export async function mutate(actor, input, apply) {
         tx.delete(db.collection(k).doc(id));
       }
     }
-    const { shops, services, products, nextShop, counters, story } = { ...data, ...result };
+    const { shops, services, products, counters, story } = { ...data, ...result };
     tx.update(
       settings,
-      { shops, services, products, nextShop, counters, story, revision },
+      { shops, services, products, counters, story, revision },
       { lastUpdateTime: data.version },
     );
     tx.set(signal, { revision });

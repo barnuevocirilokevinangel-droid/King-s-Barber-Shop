@@ -18,7 +18,7 @@ export function stockChange(products, items, direction) {
 }
 
 export const defaultStory =
-  'King’s Barber Shop nació en Chimbote en 2018 con una idea sencilla: que cada persona pudiera sentarse en la silla, contar cómo lleva el pelo y salir con un corte que le funcione todos los días.\n\nAntes de empezar, escuchamos. Cuidamos la línea de la nuca, la transición del degradado y el acabado a tijera. Cerramos cada servicio con un masaje y una mascarilla, tanto en Nuevo Chimbote como en el centro.';
+  'King’s Barber Shop nació en Nuevo Chimbote en 2018 con una idea sencilla: que cada persona pudiera sentarse en la silla, contar cómo lleva el pelo y salir con un corte que le funcione todos los días.\n\nAntes de empezar, escuchamos. Cuidamos la línea de la nuca, la transición del degradado y el acabado a tijera. Cerramos cada servicio con un masaje y una mascarilla en nuestro local de Av. Pacífico.';
 export const schedule = (shop) => {
   const format = (h) => (h % 12 || 12) + (h < 12 ? '\u00a0a.\u00a0m.' : '\u00a0p.\u00a0m.');
   return 'Todos los días · ' + format(shop.open) + ' a ' + format(shop.close);
@@ -59,30 +59,20 @@ export const unavailable = (data, barber, date, time, shop) =>
 export const whatsapp = (number, msg) =>
   'https://wa.me/' + (number ? '51' + number : '') + '?text=' + encodeURIComponent(msg);
 
+export const locationInfo = { id: 0, name: 'Nuevo Chimbote', address: 'Av. Pacífico' };
+export const locationLabel = locationInfo.name + ' - ' + locationInfo.address;
 export function seedTeam() {
   return ['Cristóbal', 'Rey', 'Jean', 'Caleb', 'Anthony', 'Luis', 'Alexis', 'Cristhian'].map(
-    (name, i) => ({ id: 'barber-' + (i + 1), name, shop: i < 4 ? 0 : 1, rate: null, active: true }),
+    (name, i) => ({ id: 'barber-' + (i + 1), name, shop: locationInfo.id, rate: null, active: true }),
   );
 }
 export function initial() {
   return {
     revision: 0,
-    nextShop: 2,
     shops: [
       {
-        id: 0,
-        name: 'Nuevo Chimbote',
-        address: 'Av. Pacífico',
+        ...locationInfo,
         reference: 'Frente al BCP',
-        phone: '995239291',
-        open: 9,
-        close: 22,
-      },
-      {
-        id: 1,
-        name: 'Chimbote Centro',
-        address: 'Jr. Manuel Villavicencio',
-        reference: 'Al lado de Plaza Santander',
         phone: '995239291',
         open: 9,
         close: 22,
@@ -115,7 +105,7 @@ export function recordSale(data, order, number = 1) {
     ...order,
     name: order.name || 'Cliente Varios',
     branch,
-    code: 'T' + String(branch.id + 1).padStart(3, '0') + '-' + String(number).padStart(4, '0'),
+    code: 'T001-' + String(number).padStart(4, '0'),
     barberId: employee?.id || '',
     barber: employee?.name || 'Mostrador',
     rate: employee ? employee.rate : 0,

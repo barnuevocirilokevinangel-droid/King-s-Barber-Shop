@@ -1,17 +1,17 @@
 import { Tap } from './Motion';
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
-import { day, money, uid } from './services/store';
-import { Modal, Shops } from './UI';
+import { money, uid } from './services/store';
+import { Modal } from './UI';
 
 const labels = {
   barbers: 'Barberos',
   services: 'Servicios',
   products: 'Productos',
-  shops: 'Sedes',
+  shops: 'Local',
   story: 'Historia',
 };
-const singular = { barbers: 'barbero', services: 'servicio', products: 'producto', shops: 'sede' };
+const singular = { barbers: 'barbero', services: 'servicio', products: 'producto', shops: 'local' };
 
 function Story({ data, save }) {
   const [story, set] = useState(data.story);
@@ -48,7 +48,7 @@ export default function Settings({ data, save }) {
   const [entry, edit] = useState(null);
   const [error, warn] = useState('');
   const [deleting, ask] = useState(false);
-  const [shop, choose] = useState(data.shops[0].id);
+  const shop = data.shops[0].id;
   const isBranch = group === 'shops',
     staff = group === 'barbers',
     service = group === 'services';
@@ -57,48 +57,25 @@ export default function Settings({ data, save }) {
     edit(item);
     ask(remove);
     warn('');
-    choose(item.shop ?? data.shops[0].id);
   }
   async function submit(e) {
     e.preventDefault();
-    const id = entry.id ?? (isBranch ? data.nextShop : uid());
+    const id = entry.id ?? uid();
     const values = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, v.trim()]));
     if (!deleting && (!values.name || (isBranch && !values.address)))
       return warn('Completa los campos obligatorios.');
-    if (
-      !deleting &&
-      list.some(
-        (x) =>
-          x.id !== id &&
-          x.name.toLowerCase() === values.name.toLowerCase() &&
-          (!staff || x.shop === shop),
-      )
-    )
+    if (!deleting && list.some((x) => x.id !== id && x.name.toLowerCase() === values.name.toLowerCase()))
       return warn('El nombre ya está registrado.');
     if (
-      isBranch &&
-      deleting &&
-      (list.length === 1 ||
-        data.barbers.some((b) => b.shop === id) ||
-        data.expenses.some((e) => e.date === day() && e.shop === id) ||
-        data.sales.some((t) => t.sold === day() && t.shop === id) ||
-        data.queue.some((q) => q.shop === id))
-    )
-      return warn(
-        'Conserva una sede como mínimo. No se pueden eliminar sedes con equipo, citas o movimientos de hoy.',
-      );
-    if (
       staff &&
-      (deleting || shop !== entry.shop) &&
+      deleting &&
       (data.expenses.some((e) => e.advance === id && e.remaining > 0) ||
         data.queue.some((q) => q.barber === id) ||
         data.sales.some(
           (t) => t.barberId === id && !t.paid && !t.voided && t.rate && t.items.some((i) => i.minutes),
         ))
     )
-      return warn(
-        'Hay turnos, adelantos o comisiones pendientes. Ciérralos antes de cambiar la sede o eliminar.',
-      );
+      return warn('Hay turnos, adelantos o comisiones pendientes. Ciérralos antes de eliminar.');
     if (group === 'products' && deleting && data.queue.some((q) => q.items.some((i) => i.id === id)))
       return warn('Hay una cita con este producto. Resuélvela primero.');
     if (
@@ -142,10 +119,12 @@ export default function Settings({ data, save }) {
         <section className="panel stack">
           <div className="row spread">
             <h2>{labels[group]}</h2>
-            <Tap className="btn" onClick={() => open({})}>
-              <Plus size={18} />
-              Añadir {singular[group]}
-            </Tap>
+            {!isBranch && (
+              <Tap className="btn" onClick={() => open({})}>
+                <Plus size={18} />
+                Añadir {singular[group]}
+              </Tap>
+            )}
           </div>
           {!list.length && <p>Sin registros.</p>}
           {list.map((x) => (
@@ -160,9 +139,9 @@ export default function Settings({ data, save }) {
                 )}
                 <small>
                   {staff
-                    ? data.shops.find((s) => s.id === x.shop)?.name +
-                      ' · ' +
-                      (x.rate == null ? 'Comisión por definir' : x.rate + '%')
+                    ? x.rate == null
+                      ? 'Comisión por definir'
+                      : x.rate + '%'
                     : isBranch
                       ? x.address
                       : money(x.price) + (service ? ' · ' + x.minutes + ' min' : '')}
@@ -172,9 +151,11 @@ export default function Settings({ data, save }) {
                 <Tap className="icon" aria-label={'Editar ' + x.name} onClick={() => open(x)}>
                   <Pencil size={17} />
                 </Tap>
-                <Tap className="icon" aria-label={'Eliminar ' + x.name} onClick={() => open(x, true)}>
-                  <Trash2 size={17} />
-                </Tap>
+                {!isBranch && (
+                  <Tap className="icon" aria-label={'Eliminar ' + x.name} onClick={() => open(x, true)}>
+                    <Trash2 size={17} />
+                  </Tap>
+                )}
               </div>
             </div>
           ))}
@@ -192,14 +173,16 @@ export default function Settings({ data, save }) {
               <>
                 <label>
                   Nombre
-                  <input name="name" required maxLength={60} defaultValue={entry.name} />
+                  <input
+                    name="name"
+                    readOnly={isBranch}
+                    required
+                    maxLength={60}
+                    defaultValue={entry.name}
+                  />
                 </label>
                 {staff ? (
                   <>
-                    <label>
-                      Sede
-                      <Shops value={shop} change={choose} />
-                    </label>
                     <label>
                       Comisión (%)
                       {entry.id && entry.rate == null && (
@@ -222,7 +205,13 @@ export default function Settings({ data, save }) {
                   <>
                     <label>
                       Dirección
-                      <input name="address" required maxLength={150} defaultValue={entry.address} />
+                      <input
+                        name="address"
+                        readOnly
+                        required
+                        maxLength={150}
+                        defaultValue={entry.address}
+                      />
                     </label>
                     <label>
                       Referencia

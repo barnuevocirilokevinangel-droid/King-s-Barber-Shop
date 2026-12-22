@@ -63,10 +63,10 @@ export function settle(data, barber, method) {
   return { ...data, expenses, sales: data.sales.map((s) => (ids.has(s.id) ? { ...s, paid } : s)) };
 }
 
-export function clients(data, shop) {
+export function clients(data) {
   const records = new Map();
   for (const t of [...data.sales, ...data.queue]) {
-    if (t.voided || (shop !== -1 && shop !== t.shop)) continue;
+    if (t.voided) continue;
     const name = t.name?.trim();
     if (!t.phone && (!name || name === 'Cliente Varios')) continue;
     const id = t.phone || t.doc || t.id;
@@ -77,29 +77,24 @@ export function clients(data, shop) {
         name: '',
         visits: 0,
         amount: 0,
-        branches: new Map(),
+
         last: '',
         bookings: 0,
       });
     const person = records.get(id);
     if (!person.name && name !== 'Cliente Varios') person.name = name;
-    const branch = t.branch?.name || data.shops.find((s) => s.id === t.shop)?.name;
     if (t.sold) {
       person.visits++;
       person.amount += cents(sum(t.items));
-      const info = person.branches.get(t.shop) || { name: branch, count: 0 };
-      info.count++;
-      person.branches.set(t.shop, info);
+
       const service = t.items.find((x) => x.minutes);
       if (!person.last && service) person.last = service.name;
     } else {
       person.bookings++;
-      person.nextBranch = branch;
     }
   }
   return [...records.values()].map((p) => ({
     ...p,
     amount: p.amount / 100,
-    branch: [...p.branches.values()].sort((a, b) => b.count - a.count)[0]?.name || p.nextBranch,
   }));
 }

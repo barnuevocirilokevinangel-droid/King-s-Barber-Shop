@@ -95,9 +95,9 @@ export function Ticket({ sale: t, close, owner, save }) {
     </Modal>
   );
 }
-export function Tickets({ data, shop, show, owner }) {
+export function Tickets({ data, show, owner }) {
   const [date, set] = useState(day);
-  const list = data.sales.filter((t) => (shop === -1 || t.shop === shop) && (!date || t.sold === date));
+  const list = data.sales.filter((t) => !date || t.sold === date);
   return (
     <section className="panel stack">
       <div className="row spread">
@@ -124,14 +124,13 @@ export function Tickets({ data, shop, show, owner }) {
     </section>
   );
 }
-export function Audit({ data, shop }) {
+export function Audit({ data }) {
   const [limit, more] = useState(50);
   const [type, filter] = useState('');
   const [user, by] = useState('');
   const [term, search] = useState('');
   const list = data.audit.filter(
     (a) =>
-      (shop === -1 || shop === a.shop) &&
       (type === '' || a.type === type) &&
       (user === '' || a.creadoPor === user) &&
       a.detail.toLowerCase().includes(term.trim().toLowerCase()),

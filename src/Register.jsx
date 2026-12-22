@@ -3,7 +3,7 @@ import { Closing } from './Management';
 import { useState } from 'react';
 import { Plus, Minus, ChevronRight } from 'lucide-react';
 import { payments, money, sum, uid } from './services/store';
-import { SaleShop, Phone } from './UI';
+import { Phone } from './UI';
 export function History({ sales, show }) {
   return (
     <div>
@@ -25,8 +25,7 @@ export function History({ sales, show }) {
 }
 
 export default function Register({ shop, data, save, charge, sales, show }) {
-  const { shops, barbers, services, products } = data;
-  const [branch, select] = useState(shop === -1 ? shops[0].id : shop);
+  const { barbers, services, products } = data;
   const [product, pickProduct] = useState('');
   const [notice, tell] = useState('');
   const [cart, edit] = useState([]);
@@ -42,7 +41,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
     charge({
       id: uid(),
       name: form.get('name').trim(),
-      shop: branch,
+      shop,
       barber: form.get('barber'),
       items,
       method,
@@ -91,22 +90,19 @@ export default function Register({ shop, data, save, charge, sales, show }) {
               Ver cierre ↓
             </a>
           </div>
-          <SaleShop filter={shop} value={branch} change={select} />
           <label>
             Barbero
-            <select name="barber" key={branch} required={items.some((x) => x.minutes)}>
+            <select name="barber" required={items.some((x) => x.minutes)}>
               {!items.some((x) => x.minutes) && <option value="">Mostrador</option>}
-              {barbers
-                .filter((b) => b.shop === branch)
-                .map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+              {barbers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
             </select>
           </label>
-          {items.some((x) => x.minutes) && !barbers.some((b) => b.shop === branch) && (
-            <small>Registra un barbero para esta sede en Configuración.</small>
+          {items.some((x) => x.minutes) && !barbers.length && (
+            <small>Registra un barbero en Configuración.</small>
           )}
           <div className="pair">
             <label>
@@ -161,7 +157,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
               action: 'stock',
               id: input.get('product'),
               quantity: +input.get('quantity'),
-              shop: branch,
+              shop,
             });
             if (result) {
               tell('Ingreso registrado · ' + input.get('quantity') + ' unidades');
@@ -170,7 +166,6 @@ export default function Register({ shop, data, save, charge, sales, show }) {
           }}
         >
           <h2>Ingresar stock</h2>
-          <SaleShop filter={shop} value={branch} change={select} />
           <div className="pair">
             <div className="stack">
               Producto

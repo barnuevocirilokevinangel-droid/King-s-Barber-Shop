@@ -2,12 +2,11 @@ import { Tap } from './Motion';
 import { useState } from 'react';
 import { Plus, Armchair, Check } from 'lucide-react';
 import { day, dateText, money, sum, payments, slotsFor } from './services/store';
-import { Modal, SaleShop, Phone } from './UI';
+import { Modal, Phone } from './UI';
 import { History } from './Register';
 
 function WalkIn({ shop, close, add, data }) {
   const { shops, services, barbers } = data;
-  const [branch, select] = useState(shop === -1 ? shops[0].id : shop);
   const [name, edit] = useState('');
   const [phone, setPhone] = useState('');
   return (
@@ -19,7 +18,7 @@ function WalkIn({ shop, close, add, data }) {
           const form = new FormData(e.currentTarget);
           add({
             action: 'book',
-            shop: branch,
+            shop,
             name: name.trim(),
             phone,
             time: form.get('time') || null,
@@ -44,7 +43,6 @@ function WalkIn({ shop, close, add, data }) {
           WhatsApp (+51) · Opcional
           <Phone value={phone} change={setPhone} />
         </label>
-        <SaleShop filter={shop} value={branch} change={select} />
         <label>
           Servicio
           <select required name="service">
@@ -58,21 +56,19 @@ function WalkIn({ shop, close, add, data }) {
         <div className="pair">
           <label>
             Barbero
-            <select required name="barber" key={branch}>
-              {barbers
-                .filter((b) => b.shop === branch)
-                .map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+            <select required name="barber">
+              {barbers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
             </select>
           </label>
           <label>
             Horario
-            <select name="time" key={branch}>
+            <select name="time">
               <option value="">Presencial</option>
-              {slotsFor(shops.find((x) => x.id === branch)).map((h) => (
+              {slotsFor(shops[0]).map((h) => (
                 <option key={h}>{h}</option>
               ))}
             </select>
@@ -91,7 +87,7 @@ function WalkIn({ shop, close, add, data }) {
 }
 
 export default function Queue({ queue, data, save, shop, charge, sales, show }) {
-  const { shops, barbers } = data;
+  const { barbers } = data;
   const [adding, setAdding] = useState(false);
   const [history, setHistory] = useState(false);
   const busy = (b) => queue.some((t) => t.barber === b && t.started);
@@ -109,7 +105,7 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
         <div>
           <b>{q.name}</b>
           <small>
-            {q.source} · {shops.find((s) => s.id === q.shop)?.name}
+            {q.source}
             {q.phone && ' · ' + q.phone}
           </small>
           <small>
@@ -184,27 +180,25 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
               onChange={(e) => update(q, 'assign', { barber: e.target.value })}
             >
               {!q.barber && <option value="">Por asignar</option>}
-              {barbers
-                .filter((b) => b.shop === q.shop)
-                .map((b) => (
-                  <option
-                    key={b.id}
-                    value={b.id}
-                    disabled={
-                      !!q.time &&
-                      [...data.queue, ...data.sales].some(
-                        (x) =>
-                          x.id !== q.id &&
-                          x.date === q.date &&
-                          x.time === q.time &&
-                          (x.barberId ?? x.barber) === b.id &&
-                          !x.voided,
-                      )
-                    }
-                  >
-                    {b.name}
-                  </option>
-                ))}
+              {barbers.map((b) => (
+                <option
+                  key={b.id}
+                  value={b.id}
+                  disabled={
+                    !!q.time &&
+                    [...data.queue, ...data.sales].some(
+                      (x) =>
+                        x.id !== q.id &&
+                        x.date === q.date &&
+                        x.time === q.time &&
+                        (x.barberId ?? x.barber) === b.id &&
+                        !x.voided,
+                    )
+                  }
+                >
+                  {b.name}
+                </option>
+              ))}
             </select>
             <Tap
               className="outline"
@@ -221,7 +215,7 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
   }
   return (
     <>
-      {(!barbers.some((b) => shop === -1 || b.shop === shop) || !data.services.length) && (
+      {(!barbers.length || !data.services.length) && (
         <p>Registra un barbero y un servicio en Configuración para comenzar a atender.</p>
       )}
       <section className="panel stack">

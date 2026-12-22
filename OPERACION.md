@@ -4,11 +4,11 @@ La web se publica en `/` y la gestión en `/admin`. El servidor de Vercel es el 
 
 ## Puesta en marcha
 
-1. Usa un proyecto Firebase exclusivo de King’s, registra una aplicación web y crea Cloud Firestore en modo nativo con base `(default)`. Usa una cuenta de servicio dedicada con acceso de lectura y escritura de datos (rol `roles/datastore.user`). No descargues su clave al repositorio.
-2. Ejecuta `firebase login` y `firebase deploy --only firestore:rules --project ID_DE_KINGS` desde la raíz. Confirma el proyecto antes de publicar las reglas, que cierran el acceso directo a toda la base salvo la lectura del documento de avisos.
+1. El proyecto Firebase de King’s es `kings-barber-nch-51995`. Su aplicación web está registrada y la base `(default)` es Firestore nativo, gratuita, en `nam5`. Usa una cuenta de servicio dedicada con acceso de lectura y escritura de datos (rol `roles/datastore.user`). No descargues su clave al repositorio.
+2. Ejecuta `firebase login` y `firebase deploy --only firestore:rules --project kings-barber-nch-51995` desde la raíz. Confirma el proyecto antes de publicar las reglas, que cierran el acceso directo a toda la base salvo la lectura del documento de avisos.
 3. En Vercel, en Settings → Environment Variables del proyecto conectado al dominio de producción, carga las variables de la tabla. Usa credenciales independientes para otros entornos. No apuntes las vistas previas a la base real.
 4. Despliega de nuevo desde main. Comprueba la web, el login de cada perfil, la lectura de horarios del bot y la sincronización entre dos dispositivos. Si faltan variables públicas, la web mantiene la reserva directa por WhatsApp, sin crear citas en la base, y el panel indica qué configurar.
-5. En Configuración revisa las sedes, sus teléfonos, precios, horarios y equipo antes de abrir agenda. La primera inicialización conserva cualquier equipo existente y, si está vacío, crea ocho barberos activos. La asignación inicial es provisional. Cristóbal, Rey, Jean y Caleb en Nuevo Chimbote. Anthony, Luis, Alexis y Cristhian en Chimbote Centro. Registra la comisión real de cada uno antes de liquidar. Se permite cobrar mientras falta el porcentaje. El primer porcentaje configurado se aplica a todos sus cortes pendientes sin comisión definida. Los cambios posteriores solo afectan cobros nuevos. No se inventan porcentajes ni movimientos. Cada sede usa el número 995 239 291 hasta que el Dueño lo edite.
+5. La única ubicación es Av. Pacífico, Nuevo Chimbote. En Configuración → Local puedes ajustar la referencia, el horario y el WhatsApp. Cristóbal, Rey, Jean, Caleb, Anthony, Luis, Alexis y Cristhian se asignan al local al crear una base vacía. Registra la comisión real de cada uno antes de liquidar. Se permite cobrar mientras falta el porcentaje. El primer porcentaje configurado se aplica a todos sus cortes pendientes sin comisión definida. Los cambios posteriores solo afectan cobros nuevos. No se inventan porcentajes ni movimientos. El local usa el número 995 239 291 hasta que el Dueño lo edite.
 6. El almacenamiento anterior de cada navegador no se importa automáticamente. Conserva una copia de cualquier registro anterior que deba migrarse tras revisión.
 
 ## Variables de Vercel
@@ -31,10 +31,10 @@ Usa nombres de usuario diferentes y contraseñas únicas generadas por un gestor
 ## Flujo diario
 
 - **Resumen** permite agregar clientes presenciales o citas con fecha y bloque de una hora. Web y bot generan solicitudes pendientes de confirmación. El personal confirma, asigna silla y cobra. Solo el Dueño puede cancelar con motivo.
-- **Caja** registra servicios, productos, egresos e ingresos positivos de inventario. El inventario es compartido y el movimiento se atribuye a la sede. Al cobrar se descuenta el producto. La anulación devuelve el stock. Para cerrar elige una sede en el selector superior, introduce el efectivo contado y registra el cierre. El corte compara la recaudación en efectivo del día con sus egresos, guarda la diferencia e identifica al responsable. Un cierre es una foto del acumulado de la fecha peruana y no bloquea ventas posteriores.
-- **Tickets / Ventas** permite imprimir o guardar el ticket. Selecciona papel térmico de 80 mm y desactiva encabezados y pies. El correlativo empieza en T001-0001 o T002-0001 según sede. No se reutiliza. Solo el Dueño puede anular, con motivo y antes de liquidar. No se editan ventas.
+- **Caja** registra servicios, productos, egresos e ingresos positivos de inventario. Al cobrar se descuenta el producto. La anulación devuelve el stock. Para cerrar, introduce el efectivo contado y registra el cierre. El corte compara la recaudación en efectivo del día con sus egresos, guarda la diferencia e identifica al responsable. Un cierre es una foto del acumulado de la fecha peruana y no bloquea ventas posteriores.
+- **Tickets / Ventas** permite imprimir o guardar el ticket. Selecciona papel térmico de 80 mm y desactiva encabezados y pies. El correlativo empieza en T001-0001. No se reutiliza. Solo el Dueño puede anular, con motivo y antes de liquidar. No se editan ventas.
 - **Liquidaciones** conserva las comisiones vigentes en cada venta, descuenta primero los adelantos antiguos y arrastra el saldo sobrante. Al liquidar se marcan los tickets incluidos y se registra el egreso neto y el responsable.
-- **Auditoría** filtra por sede (selector superior), usuario, tipo y texto. Usa el tipo Stock para ver los movimientos, incluidos ajustes generales del catálogo en Todas las sedes. Configuración, Clientes, Liquidaciones y Auditoría solo están disponibles para el Dueño.
+- **Auditoría** filtra por usuario, tipo y texto. Usa el tipo Stock para ver los movimientos, incluidos ajustes generales del catálogo del local. Configuración, Clientes, Liquidaciones y Auditoría solo están disponibles para el Dueño.
 - El navegador escucha `signals/revision` con `onSnapshot`. No recibe acceso directo a colecciones privadas. Los comandos validan la sesión, el rol y los importes en el servidor. Los cambios, su correlativo y los eventos se confirman en un solo lote condicionado a la versión leída. Los eventos se crean sin operaciones de edición ni borrado en la app. Un administrador de infraestructura con acceso privilegiado a la base podría modificarlos. Restringe los permisos de consola, conserva copias y revisa las cuotas de Firestore.
 
 ## Bot de WhatsApp
@@ -44,14 +44,14 @@ El agente guarda el secreto en su servidor. En estos ejemplos de shell, define `
 ```bash
 curl -fsS -G "$BASE/api/bot/disponibilidad" \
   -H "x-api-key: $BOT_API_SECRET" \
-  --data-urlencode "fecha=$FECHA" --data-urlencode "sede=0"
+  --data-urlencode "fecha=$FECHA"
 ```
 
-La respuesta incluye sedes, servicios, equipo, horarios ocupados y bloques disponibles por barbero. El parámetro sede acepta un ID o nombre. Usa en el POST el ID numérico de la sede y los identificadores de servicio y barbero que devuelve la consulta. Define `HORA`, `NOMBRE` y `TELEFONO` con los datos confirmados. Ejemplo con jq para escapar los valores.
+La respuesta incluye la ubicación, los servicios, el equipo, los horarios ocupados y los bloques disponibles por barbero. En n8n puedes omitir `sede` en ambos endpoints. Para integraciones anteriores se admite `0` o `Nuevo Chimbote`. Otras ubicaciones devuelven 400. El campo `sedes` conserva una lista con un solo elemento por compatibilidad. Usa en el POST los identificadores de servicio y barbero que devuelve la consulta. Define `HORA`, `NOMBRE` y `TELEFONO` con los datos confirmados. Ejemplo con jq para escapar los valores.
 
 ```bash
 jq -n --arg fecha "$FECHA" --arg hora "$HORA" --arg nombre "$NOMBRE" --arg telefono "$TELEFONO" \
-  '{sede:0, servicio:"classic", barbero:"barber-1", $fecha, $hora, $nombre, $telefono}' | \
+  '{servicio:"classic", barbero:"barber-1", $fecha, $hora, $nombre, $telefono}' | \
 curl -fsS -X POST "$BASE/api/bot/reservar" \
   -H "x-api-key: $BOT_API_SECRET" -H 'Content-Type: application/json' --data-binary @-
 ```

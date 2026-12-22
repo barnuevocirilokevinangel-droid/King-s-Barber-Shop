@@ -1,3 +1,4 @@
+import { botShop } from '../../server/botLocation.js';
 import { endpoint, verifyBot } from '../../server/access.js';
 import { command } from '../../server/commands.js';
 export default endpoint(['POST'], async (req) => {
@@ -7,7 +8,7 @@ export default endpoint(['POST'], async (req) => {
     { user: 'WhatsApp Bot' },
     {
       action: 'book',
-      shop: sede,
+      shop: botShop(sede),
       barber: barbero,
       items: [servicio],
       name: nombre,

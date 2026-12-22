@@ -65,10 +65,7 @@
   padding: clamp(22px, 3vw, 48px);
   gap: 24px;
 }
-.title select {
-  width: auto;
-  max-width: 100%;
-}
+
 .admin .eyebrow {
   margin-bottom: 9px;
   font-size: 11px;
@@ -233,9 +230,6 @@
   }
 }
 @media (max-width: 500px) {
-  .title select {
-    width: 100%;
-  }
   .admin aside nav button {
     font-size: clamp(10px, 2.78vw, 13px);
   }
@@ -412,7 +406,7 @@ textarea {
 }
 .customer {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr 0.8fr auto;
+  grid-template-columns: 1.2fr 1fr 0.8fr auto;
   align-items: center;
   gap: 15px;
 }

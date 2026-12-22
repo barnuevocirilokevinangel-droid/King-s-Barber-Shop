@@ -16,15 +16,15 @@ import {
   Sparkles,
   Clock3,
   MapPinned,
-  MessageCircle,
   ArrowUpRight,
 } from 'lucide-react';
 import { money, sum, schedule, whatsapp } from './services/store';
 import { Reveal, Card, sequence, appear } from './Motion';
 import Booking from './Booking';
 
-const links = ['Inicio', 'Servicios', 'Historia', 'Sedes', 'Reservas'];
+const links = ['Inicio', 'Servicios', 'Historia', 'Ubicación', 'Reservas'];
 
+const anchor = (label) => (label === 'Ubicación' ? 'ubicacion' : label.toLowerCase());
 function maps(s) {
   return (
     'https://www.google.com/maps/search/?api=1&query=' +
@@ -37,7 +37,7 @@ function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const reduce = useReducedMotion();
   useEffect(() => {
-    const sections = links.map((label) => document.getElementById(label.toLowerCase()));
+    const sections = links.map((label) => document.getElementById(anchor(label)));
     let frame = 0;
     const track = () => {
       frame = 0;
@@ -68,7 +68,7 @@ function Navbar() {
             <a
               aria-current={label === active ? 'location' : undefined}
               key={label}
-              href={'#' + label.toLowerCase()}
+              href={'#' + anchor(label)}
             >
               {label}
             </a>
@@ -96,8 +96,7 @@ export default function Public({ data, save }) {
   const tap = reduce ? undefined : { scale: 0.98 };
   const [step, setStep] = useState(0);
   const [serviceId, setService] = useState(null);
-  const [selected, setShop] = useState(null);
-  const shop = shops.find((s) => s.id === selected)?.id ?? shops[0].id;
+  const [s] = shops;
   const [ids, setExtras] = useState([]);
   const extras = products.filter((x) => ids.includes(x.id));
   const toggle = (x) => setExtras(ids.includes(x.id) ? ids.filter((id) => id !== x.id) : [...ids, x.id]);
@@ -107,15 +106,11 @@ export default function Public({ data, save }) {
       document.getElementById('reservas').scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' }),
     );
   }
-  function choose(i) {
-    setShop(i);
-    go(1);
-  }
   const pillars = [
     [Scissors, 'Barberos especialistas'],
     [Sparkles, 'Masaje y mascarilla incluidos'],
     [ShieldCheck, 'Higiene y esterilización'],
-    [MapPinned, shops.length + (shops.length === 1 ? ' sede' : ' sedes') + ' en Chimbote'],
+    [MapPinned, 'Ubicación céntrica en Av. Pacífico'],
   ];
   return (
     <div className="public" id="inicio">
@@ -131,7 +126,7 @@ export default function Public({ data, save }) {
               animate="visible"
             >
               <motion.div variants={appear} className="eyebrow">
-                Barbería premium · Chimbote
+                Barbería premium · Nuevo Chimbote
               </motion.div>
               <motion.h1 variants={appear}>
                 El estilo
@@ -150,8 +145,8 @@ export default function Public({ data, save }) {
               <motion.a variants={appear} whileTap={tap} href="#reservas" className="btn heroBtn">
                 Separar mi silla <ArrowRight size={21} />
               </motion.a>
-              <motion.a variants={appear} className="rating" href="#sedes">
-                <MapPin size={17} /> {shops.map((s) => s.name).join(' · ')}
+              <motion.a variants={appear} className="rating" href="#ubicacion">
+                <MapPin size={17} /> {s.name} · {s.address}
               </motion.a>
             </motion.div>
           </div>
@@ -192,19 +187,19 @@ export default function Public({ data, save }) {
                   className="outline"
                   onClick={() => {
                     setService(s.id);
-                    go(0);
+                    go(1);
                   }}
                 >
                   Reservar este servicio <ArrowRight size={17} />
                 </Tap>
               </Card>
             ))}
-            {!services.length && <p>Consulta los servicios disponibles en tu sede.</p>}
+            {!services.length && <p>Consúltanos por WhatsApp para conocer los servicios disponibles.</p>}
           </motion.div>
         </Reveal>
         <Reveal id="historia" className="wrap block story">
           <div>
-            <div className="eyebrow">Chimbote · Desde 2018</div>
+            <div className="eyebrow">Nuevo Chimbote · Desde 2018</div>
             <h2>
               Nuestra <em>historia</em>
             </h2>
@@ -217,56 +212,42 @@ export default function Public({ data, save }) {
             </figcaption>
           </figure>
         </Reveal>
-        <Reveal id="sedes" className="wrap block">
+        <Reveal id="ubicacion" className="wrap block">
           <div className="eyebrow">Dónde encontrarnos</div>
           <h2>
-            Nuestras <em>sedes</em>
+            Nuestra <em>ubicación</em>
           </h2>
-          <motion.div className="locations" variants={sequence}>
-            {shops.map((s) => (
-              <Card key={s.id}>
-                <div className="row">
-                  <MapPin className="gold" size={26} />
-                  <h3>{s.name}</h3>
-                </div>
-                <div>
-                  {s.address}
-                  <small>{s.reference}</small>
-                </div>
-                <div className="row opening">
-                  <Clock3 size={17} />
-                  {schedule(s)}
-                </div>
-                <div className="location-links">
-                  <motion.a
-                    whileTap={tap}
-                    className="outline"
-                    target="_blank"
-                    rel="noreferrer"
-                    href={maps(s)}
-                  >
-                    Google Maps <ArrowUpRight size={16} />
-                  </motion.a>
-                  {s.phone ? (
-                    <motion.a
-                      whileTap={tap}
-                      className="btn"
-                      target="_blank"
-                      rel="noreferrer"
-                      href={whatsapp(s.phone, 'Hola, quiero reservar en ' + s.name)}
-                    >
-                      <MessageCircle size={17} />
-                      WhatsApp
-                    </motion.a>
-                  ) : (
-                    <Tap className="btn" onClick={() => choose(s.id)}>
-                      Reservar aquí
-                    </Tap>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </motion.div>
+          <Card className="panel location-card">
+            <div className="row">
+              <span className="service-mark">
+                <MapPin size={26} strokeWidth={1.5} />
+              </span>
+              <div>
+                <h3>
+                  {s.address}, {s.name}
+                </h3>
+                <small>{s.reference}</small>
+              </div>
+            </div>
+            <div className="opening">
+              <Clock3 size={17} />
+              {schedule(s)}
+            </div>
+            <div className="location-links">
+              <motion.a
+                whileTap={tap}
+                className="outline"
+                target="_blank"
+                rel="noreferrer"
+                href={maps(s)}
+              >
+                Cómo llegar <ArrowUpRight size={17} />
+              </motion.a>
+              <Tap className="btn" onClick={() => go(0)}>
+                Separar mi silla <ArrowRight size={17} />
+              </Tap>
+            </div>
+          </Card>
         </Reveal>
         <Reveal className="wrap block booking" id="reservas">
           <div>
@@ -275,15 +256,17 @@ export default function Public({ data, save }) {
               Separa tu <em>silla</em>
             </h2>
             <p>
-              Elige dónde, con quién y a qué hora.{' '}
+              Elige tu servicio, barbero y horario.{' '}
               {data.offline
                 ? 'Solicita tu cita por WhatsApp.'
                 : 'Registra tu cita y comparte los detalles por WhatsApp.'}
             </p>
-            <small>Confirma la disponibilidad con tu sede por WhatsApp.</small>
+            <small>
+              {s.name} · {s.address}
+            </small>
           </div>
           <Booking
-            {...{ data, save, shop, choose, step, go, selected: serviceId, setService, extras, toggle }}
+            {...{ data, save, step, go, selected: serviceId, setService, extras, toggle }}
             clear={() => setExtras([])}
           />
         </Reveal>
@@ -338,39 +321,39 @@ export default function Public({ data, save }) {
         <div className="wrap foot">
           <div>
             <img className="logo" src="/logo.png" alt="King’s Barber Shop" />
-            <p>Barbería en Chimbote. Cortes a medida, atención personal y cuidado en cada detalle.</p>
+            <p>
+              Barbería en Nuevo Chimbote. Cortes a medida, atención personal y cuidado en cada detalle.
+            </p>
           </div>
           <div>
             <strong>Explora</strong>
             {links.map((label) => (
-              <a key={label} href={'#' + label.toLowerCase()}>
+              <a key={label} href={'#' + anchor(label)}>
                 {label}
               </a>
             ))}
           </div>
-          {shops.map((s) => (
-            <div key={s.id}>
-              <strong>{s.name}</strong>
-              <a href={maps(s)} target="_blank" rel="noreferrer">
-                {s.address}
-                <br />
-                {s.reference}
+          <div>
+            <strong>{s.name}</strong>
+            <a href={maps(s)} target="_blank" rel="noreferrer">
+              {s.address}
+              <br />
+              {s.reference}
+            </a>
+            <span>{schedule(s)}</span>
+            {s.phone && (
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={whatsapp(s.phone, 'Hola, quiero reservar en ' + s.name)}
+              >
+                WhatsApp · +51 {s.phone}
               </a>
-              <span>{schedule(s)}</span>
-              {s.phone && (
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href={whatsapp(s.phone, 'Hola, quiero reservar en ' + s.name)}
-                >
-                  WhatsApp · +51 {s.phone}
-                </a>
-              )}
-            </div>
-          ))}
+            )}
+          </div>
         </div>
         <div className="wrap row spread copyright">
-          <span>© King’s Barber Shop · Chimbote</span>
+          <span>© King’s Barber Shop · Nuevo Chimbote</span>
           <a className="textlink" href="/admin">
             <LockKeyhole size={15} /> Gestión
           </a>

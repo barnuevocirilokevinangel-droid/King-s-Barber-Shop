@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { check } from './access.js';
 import { mutate } from './repository.js';
 import {
+  locationInfo,
+  locationLabel,
   uid,
   day,
   slotsFor,
@@ -31,7 +33,7 @@ const count = z.int().min(0).max(999999);
 const method = z.enum(payments);
 const name = text(60);
 const base = {
-  shop: count,
+  shop: z.literal(locationInfo.id).default(locationInfo.id),
   name: name.or(z.literal('')).default(''),
   phone: phone.or(z.literal('')).default(''),
   barber: id.or(z.literal('')).default(''),
@@ -44,15 +46,15 @@ const schemas = {
     id,
     name,
     rate: z.number().min(0).max(100).multipleOf(0.01),
-    shop: count,
+    shop: z.literal(locationInfo.id).default(locationInfo.id),
     active: z.boolean().default(true),
   }),
   services: z.object({ ...articles, minutes: z.int().min(1).max(60) }),
   products: z.object({ ...articles, stock: count, minimum: count }),
   shops: z.object({
-    id: count,
-    name,
-    address: text(150),
+    id: z.literal(locationInfo.id),
+    name: z.literal(locationInfo.name),
+    address: z.literal(locationInfo.address),
     phone,
     reference: z.string().trim().max(80).default(''),
     open: z.int().min(0).max(22),
@@ -97,34 +99,14 @@ function configure(d, i, { log }) {
   check(item ? item.id === target : !!old, 'Registro incorrecto.');
   const next = d[key].filter((x) => x.id !== target);
   if (item) {
-    check(
-      !next.some(
-        (x) =>
-          x.name.toLowerCase() === item.name.toLowerCase() &&
-          (key !== 'barbers' || x.shop === item.shop),
-      ),
-      'Nombre duplicado.',
-    );
+    check(!next.some((x) => x.name.toLowerCase() === item.name.toLowerCase()), 'Nombre duplicado.');
     if (old) next.splice(d[key].indexOf(old), 0, item);
     else next.push(item);
   }
-  const shop = key === 'shops' ? target : (item?.shop ?? old?.shop ?? -1);
+  const shop = locationInfo.id;
   if (key === 'shops') {
-    check(
-      next.length > 0 && (old || target === d.nextShop),
-      'Conserva al menos una sede con identificador válido.',
-    );
-    if (item) check(item.open < item.close, 'Horario inválido.');
-    else
-      check(
-        ![
-          ...d.barbers,
-          ...d.queue,
-          ...d.sales.filter((x) => x.sold === day()),
-          ...d.expenses.filter((x) => x.date === day()),
-        ].some((x) => x.shop === target),
-        'La sede tiene equipo, citas o movimientos de hoy.',
-      );
+    check(old && item, 'Solo se permite editar el local de Av. Pacífico.');
+    check(item.open < item.close, 'Horario inválido.');
   }
   if (key === 'barbers') {
     if (item) find(d.shops, item.shop);
@@ -147,7 +129,7 @@ function configure(d, i, { log }) {
       );
   }
   if (key === 'products')
-    movement(log, -1, old || { ...item, stock: 0 }, item?.stock || 0, 'Ajuste de catálogo');
+    movement(log, shop, old || { ...item, stock: 0 }, item?.stock || 0, 'Ajuste de catálogo');
   log(
     'Configuración',
     shop,
@@ -161,7 +143,7 @@ function configure(d, i, { log }) {
       t.barberId === target && t.rate == null && !t.voided && !t.paid ? { ...t, rate: item.rate } : t,
     );
   }
-  return { ...changes, [key]: next, nextShop: d.nextShop + Number(key === 'shops' && !old) };
+  return { ...changes, [key]: next };
 }
 
 export function apply(d, i, ctx) {
@@ -178,7 +160,10 @@ export function apply(d, i, ctx) {
   switch (i.action) {
     case 'story': {
       const story = z.string().trim().min(1).max(1600).parse(i.story);
-      log('Configuración', -1, 'Actualización de historia', { before: d.story, after: story });
+      log('Configuración', locationInfo.id, 'Actualización de historia', {
+        before: d.story,
+        after: story,
+      });
       return { story };
     }
     case 'configure':
@@ -203,6 +188,7 @@ export function apply(d, i, ctx) {
         );
       const q = {
         ...input,
+        sede: locationLabel,
         id: uid(),
         items,
         source: external ? actor.user : time ? 'Reserva' : 'Presencial',

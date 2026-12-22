@@ -49,13 +49,22 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   assert.equal(init.barbers.length, 8);
   assert.equal(init.barbers[0].name, 'Cristóbal');
   const b = init.barbers[0];
+  assert.equal(init.shops.length, 1);
+  assert.ok(init.barbers.every((b) => b.shop === 0));
+  await write(owner, { action: 'configure', id: 0, group: 'shops', remove: true }, 400);
+  await write(
+    owner,
+    { action: 'configure', id: 1, group: 'shops', item: { ...init.shops[0], id: 1 } },
+    400,
+  );
+  await write(owner, { action: 'configure', id: 0, group: 'shops', item: init.shops[0] });
   const other = init.barbers[4];
   await write(manager, {
     action: 'sale',
-    order: { id: crypto.randomUUID(), shop: 1, items: ['classic'], barber: other.id, method: 'Yape' },
+    order: { id: crypto.randomUUID(), shop: 0, items: ['classic'], barber: other.id, method: 'Yape' },
     total: 15,
   });
-  assert.equal((await read()).sales[0].code, 'T002-0001');
+  assert.equal((await read()).sales[0].code, 'T001-0001');
   await write(owner, { action: 'settle', id: other.id, due: 0, method: 'Yape' }, 400);
   await write(owner, {
     action: 'configure',
@@ -69,13 +78,17 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   await write(owner, { action: 'configure', group: 'barbers', item, id: b.id });
   const key = process.env.BOT_API_SECRET;
   const fecha = day(1);
-  const path = 'bot/disponibilidad?fecha=' + fecha + '&sede=0';
+  const path = 'bot/disponibilidad?fecha=' + fecha;
   await request(path, null, '', 401);
   const slots = await request(path, null, '', 200, key);
   assert.equal(slots.barberos.length, 8);
+  assert.equal(slots.sedes.length, 1);
+  assert.equal(slots.disponibles.length, 8);
+  assert.equal(slots.sede.address, 'Av. Pacífico');
+  await request(path + '&sede=0', null, '', 200, key);
+  await request(path + '&sede=1', null, '', 400, key);
   const hora = slots.disponibles[0].horas[0];
   const book = {
-    sede: 0,
     nombre: 'Prueba local',
     telefono: '900000000',
     barbero: b.id,
@@ -83,6 +96,7 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
     fecha,
     hora,
   };
+  await request('bot/reservar', { ...book, sede: 1 }, '', 400, key);
   const submit = () =>
     fetch(url + 'bot/reservar', {
       method: 'POST',
@@ -93,6 +107,8 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
   const q = (await read()).queue.find((x) => x.date === fecha && x.time === hora);
   assert.equal(q.creadoPor, 'WhatsApp Bot');
+  assert.equal(q.sede, 'Nuevo Chimbote - Av. Pacífico');
+  assert.equal(q.shop, 0);
   const pub = await request('shop?public=1');
   assert.ok(!JSON.stringify(pub).includes(book.telefono));
   assert.ok(!('rate' in pub.barbers[0]));

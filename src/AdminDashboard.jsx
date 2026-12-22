@@ -18,7 +18,6 @@ import {
   FileText,
 } from 'lucide-react';
 import { day, dateText, money, total, cuts, commission } from './services/store';
-import { Shops } from './UI';
 import Queue from './Queue';
 import Register from './Register';
 import { Checkout, Ticket, Tickets, Audit } from './Tickets';
@@ -31,57 +30,48 @@ function Payroll({ data, save, sales, shop }) {
       <p>Comisión sobre servicios. Los productos se suman al neto del dueño, antes de otros gastos.</p>
       <div className="grid3">
         {!data.barbers.length && <p>Añade barberos en Configuración.</p>}
-        {data.shops.map(
-          (s, i) =>
-            (shop === -1 || shop === s.id) &&
-            data.barbers
-              .filter((b) => b.shop === s.id)
-              .map(({ name: barber, id, rate }) => {
-                const list = sales.filter((x) => x.barberId === id);
-                const { due, gross, credit, pending } = balance(data, id);
-                const prior = pending.some((t) => t.sold !== day());
-                return (
-                  <article className="panel stack" key={barber}>
-                    <h3>
-                      {barber}
-                      <small>{s.name}</small>
-                    </h3>
-                    {[
-                      ['Cortes', cuts(list)],
-                      ['Vendido', money(total(list))],
-                      ...(rate == null
-                        ? [['Comisión', 'Por definir']]
-                        : [
-                            ['Comisión · ' + rate + '%', money(commission(list))],
-                            ['Neto dueño', money(total(list) - commission(list))],
-                            ['Liquidado hoy', money(commission(list.filter((x) => x.paid)))],
-                            ...(prior ? [['Pendiente con días previos', money(gross)]] : []),
-                            ['Adelantos pendientes', money(credit)],
-                            ...(credit > gross ? [['Vale a favor de caja', money(credit - gross)]] : []),
-                            ['Por pagar', money(due)],
-                          ]),
-                    ].map(([label, value]) => (
-                      <div className="row spread" key={label}>
-                        <span>{label}</span>
-                        <b>{value}</b>
-                      </div>
-                    ))}
-                    <Tap
-                      className="outline"
-                      disabled={!pending.length || rate == null}
-                      onClick={() => setTarget(id)}
-                    >
-                      {rate == null
-                        ? 'Define la comisión'
-                        : pending.length
-                          ? 'Liquidar turno'
-                          : 'Sin saldo pendiente'}
-                    </Tap>
-                    <Advance data={data} save={save} barber={{ id, name: barber, shop: s.id }} />
-                  </article>
-                );
-              }),
-        )}
+        {data.barbers.map(({ name: barber, id, rate }) => {
+          const list = sales.filter((x) => x.barberId === id);
+          const { due, gross, credit, pending } = balance(data, id);
+          const prior = pending.some((t) => t.sold !== day());
+          return (
+            <article className="panel stack" key={id}>
+              <h3>{barber}</h3>
+              {[
+                ['Cortes', cuts(list)],
+                ['Vendido', money(total(list))],
+                ...(rate == null
+                  ? [['Comisión', 'Por definir']]
+                  : [
+                      ['Comisión · ' + rate + '%', money(commission(list))],
+                      ['Neto dueño', money(total(list) - commission(list))],
+                      ['Liquidado hoy', money(commission(list.filter((x) => x.paid)))],
+                      ...(prior ? [['Pendiente con días previos', money(gross)]] : []),
+                      ['Adelantos pendientes', money(credit)],
+                      ...(credit > gross ? [['Vale a favor de caja', money(credit - gross)]] : []),
+                      ['Por pagar', money(due)],
+                    ]),
+              ].map(([label, value]) => (
+                <div className="row spread" key={label}>
+                  <span>{label}</span>
+                  <b>{value}</b>
+                </div>
+              ))}
+              <Tap
+                className="outline"
+                disabled={!pending.length || rate == null}
+                onClick={() => setTarget(id)}
+              >
+                {rate == null
+                  ? 'Define la comisión'
+                  : pending.length
+                    ? 'Liquidar turno'
+                    : 'Sin saldo pendiente'}
+              </Tap>
+              <Advance data={data} save={save} barber={{ id, name: barber, shop }} />
+            </article>
+          );
+        })}
       </div>
       {target && <Settlement data={data} save={save} id={target} close={() => setTarget(null)} />}
     </div>
@@ -100,15 +90,13 @@ const tabs = [
 
 export default function AdminDashboard({ data, save, logout }) {
   const owner = data.actor.role === 'Dueño';
-  const [selected, select] = useState(-1);
-  const shop = data.shops.some((x) => x.id === selected) ? selected : -1;
+  const shop = data.shops[0].id;
   const [tab, open] = useState(0);
   const [order, charge] = useState(null);
   const [ticket, pick] = useState(null);
   const [version, refresh] = useState(0);
-  const here = (t) => shop === -1 || t.shop === shop;
-  const sales = data.sales.filter((t) => !t.voided && here(t) && t.sold === day());
-  const queue = data.queue.filter(here);
+  const sales = data.sales.filter((t) => !t.voided && t.sold === day());
+  const queue = data.queue;
   const waiting = queue.filter((q) => !q.started && q.date <= day()).length;
   const stats = [
     ['Ingresos', money(total(sales)), Banknote],
@@ -131,7 +119,7 @@ export default function AdminDashboard({ data, save, logout }) {
     }
   }
   const alerts = [
-    [data.barbers.filter((b) => here(b) && b.rate == null).length, 'Comisiones por definir', 5],
+    [data.barbers.filter((b) => b.rate == null).length, 'Comisiones por definir', 5],
     [
       data.products
         .filter((p) => p.stock <= Math.max(3, p.minimum))
@@ -142,7 +130,7 @@ export default function AdminDashboard({ data, save, logout }) {
     ],
     [queue.filter((q) => !q.confirmed).length, 'Reservas por confirmar', 0],
     [
-      data.barbers.filter((b) => here(b) && balance(data, b.id).pending.length).length,
+      data.barbers.filter((b) => balance(data, b.id).pending.length).length,
       'Liquidaciones pendientes',
       2,
     ],
@@ -184,7 +172,6 @@ export default function AdminDashboard({ data, save, logout }) {
             </div>
             <h1>{tab ? tabs[tab][0] : 'Resumen del día'}</h1>
           </div>
-          <Shops all value={shop} change={select} />
         </div>
         <Transition page={tab}>
           {tab < 3 && (
@@ -220,10 +207,10 @@ export default function AdminDashboard({ data, save, logout }) {
             <Register key={shop + ':' + version} {...{ data, save, shop, charge, sales, show }} />
           )}
           {owner && tab === 2 && <Payroll key={shop} {...{ data, save, sales, shop }} />}
-          {tab === 3 && <Tickets {...{ data, shop, show, owner }} />}
-          {owner && tab === 4 && <Customers data={data} shop={shop} />}
+          {tab === 3 && <Tickets {...{ data, show, owner }} />}
+          {owner && tab === 4 && <Customers data={data} />}
           {owner && tab === 5 && <Settings {...{ data, save }} />}
-          {owner && tab === 6 && <Audit {...{ data, shop }} />}
+          {owner && tab === 6 && <Audit data={data} />}
         </Transition>
       </main>
       {order && <Checkout {...{ order, issue }} close={() => charge(null)} />}

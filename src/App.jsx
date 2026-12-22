@@ -3,7 +3,6 @@ import { useEffect, useState, useRef, lazy, Suspense } from 'react';
 import { initial, day, seedTeam } from './services/store';
 import { api, listen, configured, loadShop } from './services/live';
 import Public from './Public';
-import { Catalog } from './UI';
 import { Tap } from './Motion';
 const AdminDashboard = lazy(() => import('./AdminDashboard'));
 const admin = /^\/admin\/?$/.test(location.pathname);
@@ -101,9 +100,12 @@ export default function App() {
         if (e.status === 401) {
           set(null);
           login(null);
-        } else {
+        } else if (admin) {
           warn(e.message);
-          if (!admin) set(fallback);
+        } else {
+          // Keep the single location and WhatsApp reachable during a service outage.
+          set(previous ? { ...previous, offline: true } : fallback);
+          if (import.meta.env.DEV) warn(e.message);
         }
       }
     }
@@ -208,11 +210,9 @@ export default function App() {
       ) : !state ? (
         loading
       ) : (
-        <Catalog.Provider value={state}>
-          <Suspense fallback={loading}>
-            <View data={state} save={save} logout={logout} />
-          </Suspense>
-        </Catalog.Provider>
+        <Suspense fallback={loading}>
+          <View data={state} save={save} logout={logout} />
+        </Suspense>
       )}
     </MotionConfig>
   );

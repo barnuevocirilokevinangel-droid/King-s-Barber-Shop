@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { MessageCircle, Printer, Plus, Search, Wallet } from 'lucide-react';
 import { day, hour, cashStatus, money, payments, whatsapp } from './services/store';
 import { balance, cashReport, clients } from './services/operations';
-import { Modal, SaleShop } from './UI';
+import { Modal } from './UI';
 
 export function Payment({ label = 'Medio de pago' }) {
   return (
@@ -19,7 +19,6 @@ export function Payment({ label = 'Medio de pago' }) {
 }
 
 function Outflow({ data, save, shop, barber, close }) {
-  const [branch, select] = useState(shop === -1 ? data.shops[0].id : shop);
   const [reason, set] = useState('');
   async function submit(e) {
     e.preventDefault();
@@ -28,7 +27,7 @@ function Outflow({ data, save, shop, barber, close }) {
     if (
       await save({
         action: barber ? 'advance' : 'expense',
-        shop: branch,
+        shop,
         concept: reason.trim(),
         amount,
         method: form.get('method'),
@@ -40,7 +39,6 @@ function Outflow({ data, save, shop, barber, close }) {
   return (
     <Modal title={barber ? 'Adelanto a ' + barber.name : 'Registrar egreso'} close={close}>
       <form className="stack" onSubmit={submit}>
-        <SaleShop filter={shop} value={branch} change={select} />
         {!barber && (
           <label>
             Concepto
@@ -121,7 +119,7 @@ export function Settlement({ data, save, id, close }) {
         {due > 0 && (
           <>
             <Payment />
-            <small>Se registrará solo el pago neto como egreso de esta sede.</small>
+            <small>Se registrará solo el pago neto como egreso de caja.</small>
           </>
         )}
         <Tap className="btn">Confirmar pago · {money(due)}</Tap>
@@ -135,7 +133,7 @@ export function Closing({ data, save, shop, sales }) {
   const [counted, count] = useState('');
   const [closed, setClosed] = useState('');
   const { rows, cash, spent, income, expenses } = cashReport(data, shop);
-  const branch = data.shops.find((s) => s.id === shop)?.name || 'Todas las sedes';
+  const branch = data.shops[0].name + ' · ' + data.shops[0].address;
   return (
     <section className="panel stack closing">
       <div className="row spread">
@@ -211,7 +209,7 @@ export function Closing({ data, save, shop, sales }) {
                   <div>
                     {e.concept}
                     <small>
-                      {e.time} · {data.shops.find((s) => s.id === e.shop)?.name} · {e.method}
+                      {e.time} · {e.method}
                     </small>
                   </div>
                   <b>{money(e.amount)}</b>
@@ -224,20 +222,16 @@ export function Closing({ data, save, shop, sales }) {
         <Printer size={17} />
         Imprimir / Guardar reporte
       </Tap>
-      {shop === -1 ? (
-        <small>Selecciona una sede arriba para registrar el cierre.</small>
-      ) : (
-        <Tap
-          className="btn"
-          disabled={!counted || +counted < 0 || !!closed}
-          onClick={async () => {
-            if (await save({ action: 'close', shop, counted: +counted, expected: cash }))
-              setClosed('Cierre registrado · ' + hour());
-          }}
-        >
-          {closed || 'Registrar cierre de caja'}
-        </Tap>
-      )}
+      <Tap
+        className="btn"
+        disabled={!counted || +counted < 0 || !!closed}
+        onClick={async () => {
+          if (await save({ action: 'close', shop, counted: +counted, expected: cash }))
+            setClosed('Cierre registrado · ' + hour());
+        }}
+      >
+        {closed || 'Registrar cierre de caja'}
+      </Tap>
       {adding && <Outflow {...{ data, save, shop }} close={() => open(false)} />}
     </section>
   );
@@ -249,10 +243,10 @@ const normalize = (text) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
-export function Customers({ data, shop }) {
+export function Customers({ data }) {
   const [term, search] = useState('');
-  const list = clients(data, shop).filter((p) =>
-    normalize([p.name, p.phone, p.branch].join(' ')).includes(normalize(term)),
+  const list = clients(data).filter((p) =>
+    normalize([p.name, p.phone].join(' ')).includes(normalize(term)),
   );
   return (
     <section className="panel stack">
@@ -261,7 +255,7 @@ export function Customers({ data, shop }) {
         <input
           type="search"
           aria-label="Buscar clientes"
-          placeholder="Nombre, celular o sede"
+          placeholder="Nombre o celular"
           value={term}
           onChange={(e) => search(e.target.value)}
         />
@@ -284,10 +278,7 @@ export function Customers({ data, shop }) {
               {[p.name && p.phone, p.bookings && p.bookings + ' en agenda'].filter(Boolean).join(' · ')}
             </small>
           </div>
-          <div>
-            <small>{p.visits ? 'Sede frecuente' : 'Sede de la cita'}</small>
-            {p.branch}
-          </div>
+
           <div>
             <small>Último servicio</small>
             {p.last || 'Sin servicios'}

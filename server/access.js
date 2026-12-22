@@ -46,11 +46,9 @@ export const endpoint = (methods, fn) => async (req, res) => {
     res.status(200).json(result);
   } catch (e) {
     if (e instanceof ZodError)
-      return res
-        .status(400)
-        .json({
-          error: 'Datos inválidos. Revisa ' + (e.issues[0].path.join('.') || 'los campos') + '.',
-        });
+      return res.status(400).json({
+        error: 'Datos inválidos. Revisa ' + (e.issues[0].path.join('.') || 'los campos') + '.',
+      });
     if (e instanceof Problem) return res.status(e.code).json({ error: e.message });
     console.error('Operación fallida', e.name, e.code);
     res

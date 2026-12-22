@@ -1,3 +1,4 @@
+import { botShop } from '../../server/botLocation.js';
 import { z } from 'zod';
 import { endpoint, verifyBot, check } from '../../server/access.js';
 import { snapshot } from '../../server/repository.js';
@@ -6,12 +7,9 @@ export default endpoint(['GET'], async (req) => {
   verifyBot(req);
   const fecha = z.iso.date().parse(req.query.fecha);
   check(fecha >= day(), 'Fecha pasada.');
+  botShop(req.query.sede);
   const d = await snapshot('public');
-  const sede = d.shops.find(
-    (x) =>
-      String(x.id) === req.query.sede || x.name.toLowerCase() === String(req.query.sede).toLowerCase(),
-  );
-  check(sede, 'Sede inválida.');
+  const [sede] = d.shops;
   const ocupados = d.queue
     .filter((q) => q.date === fecha && q.shop === sede.id)
     .map((q) => ({ barbero: q.barber, hora: q.time }));

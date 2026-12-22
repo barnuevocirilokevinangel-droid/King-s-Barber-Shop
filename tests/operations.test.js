@@ -31,7 +31,7 @@ test('Arranque sin ventas y horario diario sin citas después del cierre', () =>
     assert.equal(slots.at(-1), '21:00');
   }
   assert.equal(cashReport(d, -1).cash, 0);
-  assert.deepEqual(clients(d, -1), []);
+  assert.deepEqual(clients(d), []);
 });
 test('El stock solo cambia al cobrar y no puede quedar en negativo', () => {
   const { data } = start();
@@ -57,17 +57,17 @@ test('Un vale superior a la comisión se arrastra una vez y se liquida el saldo 
   assert.equal(balance(last, barber.id).credit, 0);
   assert.equal(settle(last, barber, 'Efectivo'), last);
 });
-test('El historial por teléfono separa citas, ventas y anulaciones por sede', () => {
+test('El historial por teléfono separa citas, ventas y anulaciones', () => {
   const { data } = start();
   const phone = uid();
   const visit = sale(data, [data.services[0]], { phone });
-  const next = sale(visit, [data.products[0]], { shop: 1, phone, method: 'Tarjeta' });
+  const next = sale(visit, [data.products[0]], { shop: 0, phone, method: 'Tarjeta' });
   next.queue.push({ id: uid(), name: uid(), shop: 0, phone, date: day(1) });
-  assert.equal(clients(next, -1)[0].visits, 2);
-  assert.equal(clients(next, 0)[0].bookings, 1);
-  assert.equal(clients(next, 1)[0].amount, 12.5);
-  assert.equal(cashReport(next, 1).cash, 0);
+  assert.equal(clients(next)[0].visits, 2);
+  assert.equal(clients(next)[0].bookings, 1);
+  assert.equal(clients(next)[0].amount, 27.5);
+  assert.equal(cashReport(next, 0).cash, 15);
   next.sales[0].voided = true;
-  assert.equal(clients(next, -1)[0].amount, 15);
+  assert.equal(clients(next)[0].amount, 15);
   assert.equal(cashReport(next, -1).income, 15);
 });

@@ -1,25 +1,23 @@
 import { Tap } from './Motion';
 import { Transition } from './Motion';
 import { useState } from 'react';
-import { ArrowRight, ArrowLeft, MapPin, Scissors, Check, X, MessageCircle } from 'lucide-react';
-import { day, dateText, slotsFor, money, sum, unavailable, whatsapp } from './services/store';
+import { ArrowRight, ArrowLeft, Scissors, Check, X, MessageCircle } from 'lucide-react';
+import {
+  day,
+  locationLabel,
+  dateText,
+  slotsFor,
+  money,
+  sum,
+  unavailable,
+  whatsapp,
+} from './services/store';
 import { Phone } from './UI';
 
-export default function Booking({
-  data,
-  save,
-  shop,
-  choose,
-  step,
-  go,
-  selected,
-  setService,
-  extras,
-  toggle,
-  clear,
-}) {
+export default function Booking({ data, save, step, go, selected, setService, extras, toggle, clear }) {
   const { shops, services } = data;
-  const branch = shops.find((s) => s.id === shop);
+  const [branch] = shops;
+  const shop = branch.id;
   const team = data.barbers.filter((b) => b.shop === shop);
 
   const slots = slotsFor(branch);
@@ -58,7 +56,7 @@ export default function Booking({
     }
     const message = [
       'Hola, King’s. Quiero confirmar mi reserva.',
-      'Sede: ' + branch.name,
+      'Sede: ' + locationLabel,
       'Servicio: ' + items.map((x) => x.name).join(' + '),
       'Barbero: ' + employee.name,
       'Fecha: ' + date,
@@ -109,7 +107,7 @@ export default function Booking({
         </small>
       )}
       <div className="steps">
-        {['Sede', 'Servicio', 'Horario'].map((title, i) => (
+        {['Servicio', 'Barbero', 'Fecha y horario'].map((title, i) => (
           <Tap
             key={title}
             disabled={i > step}
@@ -122,48 +120,7 @@ export default function Booking({
         ))}
       </div>
       <Transition page={step}>
-        {step === 0 && (
-          <>
-            <h3>Elige tu sede</h3>
-            {selected && service && (
-              <small className="gold">
-                {service.name} · {money(service.price)} · {service.minutes} min
-              </small>
-            )}
-            {shops.map((s) => (
-              <Tap
-                key={s.name}
-                className="choice"
-                onClick={() => {
-                  setTime('');
-                  setIndex(0);
-                  setDate(
-                    slotsFor(s).every((t) =>
-                      unavailable(
-                        data,
-                        data.barbers.find((b) => b.shop === s.id)?.id ?? '',
-                        day(),
-                        t,
-                        s.id,
-                      ),
-                    )
-                      ? day(1)
-                      : day(),
-                  );
-                  choose(s.id);
-                }}
-              >
-                <MapPin />
-                <span>
-                  {s.name}
-                  <small>{s.address}</small>
-                </span>
-                <ArrowRight />
-              </Tap>
-            ))}
-          </>
-        )}
-        {step > 0 && (!employee || !service) && (
+        {(!employee || !service) && (
           <>
             <p>Consulta los horarios de {branch.name} directamente con la sede.</p>
             {branch.phone && (
@@ -176,7 +133,7 @@ export default function Booking({
             )}
           </>
         )}
-        {step === 1 && service && (
+        {step === 0 && service && employee && (
           <>
             <h3>Elige tu servicio</h3>
             {services.map((s) => (
@@ -197,14 +154,27 @@ export default function Booking({
                 <b>{money(s.price)}</b>
               </Tap>
             ))}
-            <h3>Tu barbero</h3>
-            <div className="options">
+            <Tap className="btn" onClick={() => go(1)}>
+              Elegir barbero <ArrowRight size={17} />
+            </Tap>
+          </>
+        )}
+        {step === 1 && service && employee && (
+          <>
+            <h3>Elige tu barbero</h3>
+            <small className="gold">
+              {service.name} · {money(service.price)} · {service.minutes} min
+            </small>
+            <div className="options team-options">
               {team.map((b, i) => (
                 <Tap
                   key={b.id}
                   aria-pressed={index === i}
                   onClick={() => {
                     setIndex(i);
+                    setDate(
+                      slots.every((t) => unavailable(data, b.id, day(), t, shop)) ? day(1) : day(),
+                    );
                     setTime('');
                   }}
                 >
@@ -219,7 +189,7 @@ export default function Booking({
         )}
         {step === 2 && employee && service && (
           <form className="stack" onSubmit={confirm}>
-            <h3>¿Cuándo vienes?</h3>
+            <h3>Fecha y horario</h3>
             <small>
               {branch.name} · {service.name} · Barbero: {employee.name}
             </small>
