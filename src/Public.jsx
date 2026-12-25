@@ -1,4 +1,3 @@
-import { Tap } from './Motion';
 import { useState, useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -19,7 +18,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { money, sum, schedule, whatsapp } from './services/store';
-import { Reveal, Card, sequence, appear } from './Motion';
+import { Reveal, Card, sequence, appear, Tap } from './Motion';
 import Booking from './Booking';
 
 const links = ['Inicio', 'Servicios', 'Historia', 'Ubicación', 'Reservas'];
@@ -97,15 +96,16 @@ export default function Public({ data, save }) {
   const [step, setStep] = useState(0);
   const [serviceId, setService] = useState(null);
   const [s] = shops;
-  const [ids, setExtras] = useState([]);
+  const [ids, setExtras] = useState(/** @type {string[]} */ ([]));
   const extras = products.filter((x) => ids.includes(x.id));
   const toggle = (x) => setExtras(ids.includes(x.id) ? ids.filter((id) => id !== x.id) : [...ids, x.id]);
   function go(n) {
     setStep(n);
     requestAnimationFrame(() =>
-      document.getElementById('reservas').scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' }),
+      document.getElementById('reservas')?.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' }),
     );
   }
+  /** @type {Array<[typeof Scissors, string]>} */
   const pillars = [
     [Scissors, 'Barberos especialistas'],
     [Sparkles, 'Masaje y mascarilla incluidos'],
@@ -117,7 +117,7 @@ export default function Public({ data, save }) {
       <Navbar />
       <main>
         <section className="hero">
-          <img className="hero-photo" src="/hero-barber.jpg" fetchPriority="high" alt="" />
+          <img className="hero-photo" src="/hero-barber.jpg" alt="" {...{ fetchpriority: 'high' }} />
           <div className="wrap stage">
             <motion.div
               className="copy"
@@ -262,7 +262,7 @@ export default function Public({ data, save }) {
                 : 'Registra tu cita y comparte los detalles por WhatsApp.'}
             </p>
             <small>
-              {s.name} · {s.address}
+              {s.name} · {s.address}{s.reference && ' · ' + s.reference}
             </small>
           </div>
           <Booking

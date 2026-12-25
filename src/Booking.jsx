@@ -1,5 +1,4 @@
-import { Tap } from './Motion';
-import { Transition } from './Motion';
+import { Tap, Transition } from './Motion';
 import { useState } from 'react';
 import { ArrowRight, ArrowLeft, Scissors, Check, X, MessageCircle } from 'lucide-react';
 import {
@@ -21,27 +20,29 @@ export default function Booking({ data, save, step, go, selected, setService, ex
   const team = data.barbers.filter((b) => b.shop === shop);
 
   const slots = slotsFor(branch);
-  const service = services.find((s) => s.id === selected) || services[0];
-  const [index, setIndex] = useState(0);
+  const service = services.find((s) => s.id === selected) || (step === 0 ? services[0] : null);
+  const [employeeId, setEmployee] = useState(null);
   const [date, setDate] = useState(() =>
     slots.every((t) => unavailable(data, team[0]?.id, day(), t, shop)) ? day(1) : day(),
   );
   const [time, setTime] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [done, setDone] = useState(null);
-  const employee = team[index] || team[0];
+  const [done, setDone] = useState(/** @type {{message:string, link:string, offline?:boolean} | null} */ (null));
+  const employee = team.find((b) => b.id === employeeId) || (step < 2 ? team[0] : null);
   const barber = employee?.id;
   const items = [service, ...extras];
-  const ready = slots.includes(time) && !unavailable(data, barber, date, time, shop);
+  const ready = service && barber && slots.includes(time) && !unavailable(data, barber, date, time, shop)
+    && name.trim() && /^9\d{8}$/.test(phone);
   async function confirm(e) {
     e.preventDefault();
-    if (!ready || !name.trim()) return;
+    if (!ready || unavailable(data, barber, date, time, shop)) return;
     const booking = {
       action: 'book',
       shop,
       barber,
       items: items.map((x) => x.id),
+      total: sum(items),
       date,
       time,
       name: name.trim(),
@@ -57,6 +58,7 @@ export default function Booking({ data, save, step, go, selected, setService, ex
     const message = [
       'Hola, King’s. Quiero confirmar mi reserva.',
       'Sede: ' + locationLabel,
+      ...(branch.reference ? ['Referencia: ' + branch.reference] : []),
       'Servicio: ' + items.map((x) => x.name).join(' + '),
       'Barbero: ' + employee.name,
       'Fecha: ' + date,
@@ -154,7 +156,10 @@ export default function Booking({ data, save, step, go, selected, setService, ex
                 <b>{money(s.price)}</b>
               </Tap>
             ))}
-            <Tap className="btn" onClick={() => go(1)}>
+            <Tap className="btn" onClick={() => {
+              setService(service.id);
+              go(1);
+            }}>
               Elegir barbero <ArrowRight size={17} />
             </Tap>
           </>
@@ -166,12 +171,12 @@ export default function Booking({ data, save, step, go, selected, setService, ex
               {service.name} · {money(service.price)} · {service.minutes} min
             </small>
             <div className="options team-options">
-              {team.map((b, i) => (
+              {team.map((b) => (
                 <Tap
                   key={b.id}
-                  aria-pressed={index === i}
+                  aria-pressed={barber === b.id}
                   onClick={() => {
-                    setIndex(i);
+                    setEmployee(b.id);
                     setDate(
                       slots.every((t) => unavailable(data, b.id, day(), t, shop)) ? day(1) : day(),
                     );
@@ -182,7 +187,10 @@ export default function Booking({ data, save, step, go, selected, setService, ex
                 </Tap>
               ))}
             </div>
-            <Tap className="btn" disabled={!employee} onClick={() => go(2)}>
+            <Tap className="btn" disabled={!employee} onClick={() => {
+              setEmployee(barber);
+              go(2);
+            }}>
               Elegir horario <ArrowRight />
             </Tap>
           </>
@@ -244,7 +252,7 @@ export default function Booking({ data, save, step, go, selected, setService, ex
               <strong>Total de la reserva</strong>
               <b className="gold">{money(sum(items))}</b>
             </div>
-            <Tap className="btn" disabled={!ready || !name.trim()}>
+            <Tap className="btn" disabled={!ready}>
               <MessageCircle /> {data.offline ? 'Solicitar por WhatsApp' : 'Confirmar y abrir WhatsApp'}
             </Tap>
           </form>

@@ -30,6 +30,12 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   const write = async (cookie, body, code) =>
     request('shop', { revision: (await read()).revision, ...body }, cookie, code);
   const init = await read();
+  assert.deepEqual(init.services.map((s) => [s.name, s.price]), [['Corte clásico', 25], ['Degradado', 30]]);
+  assert.equal(init.shops[0].reference, 'Frente al BCP');
+  assert.equal(init.actor.role, 'Dueño');
+  const restricted = await request('shop', null, manager);
+  assert.equal(restricted.actor.role, 'Encargado');
+  assert.ok(restricted.barbers.every(b => !('rate' in b)));
   const raw = 'http://127.0.0.1:8181/v1/projects/demo-kings-local/databases/(default)/documents/';
   assert.equal((await fetch(raw + 'signals/revision')).status, 200);
   assert.equal((await fetch(raw + 'config/store')).status, 403);
@@ -62,7 +68,7 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   await write(manager, {
     action: 'sale',
     order: { id: crypto.randomUUID(), shop: 0, items: ['classic'], barber: other.id, method: 'Yape' },
-    total: 15,
+    total: 25,
   });
   assert.equal((await read()).sales[0].code, 'T001-0001');
   await write(owner, { action: 'settle', id: other.id, due: 0, method: 'Yape' }, 400);
@@ -72,7 +78,7 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
     item: { ...other, rate: 40 },
     id: other.id,
   });
-  await write(owner, { action: 'settle', id: other.id, due: 6, method: 'Yape' });
+  await write(owner, { action: 'settle', id: other.id, due: 10, method: 'Yape' });
   assert.ok((await read()).sales[0].paid);
   const item = { ...b, rate: 50 };
   await write(owner, { action: 'configure', group: 'barbers', item, id: b.id });
@@ -110,6 +116,12 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   assert.equal(q.sede, 'Nuevo Chimbote - Av. Pacífico');
   assert.equal(q.shop, 0);
   const pub = await request('shop?public=1');
+  const web = { name: book.nombre, phone: book.telefono, barber: b.id, items: ['classic'], date: fecha, time: hora, total: 25 };
+  await request('shop?public=1', web, '', 409);
+  for (const patch of [{name:'  '}, {phone:''}, {barber:''}, {items:[]}, {date:''}])
+    await request('shop?public=1', { ...web, ...patch }, '', 400);
+  await request('shop?public=1', { ...web, time: '' }, '', 409);
+  await request('shop?public=1', { ...web, time: slots.disponibles[0].horas[1], total: 15 }, '', 409);
   assert.ok(!JSON.stringify(pub).includes(book.telefono));
   assert.ok(!('rate' in pub.barbers[0]));
   await request('shop', null, '', 401);
@@ -135,7 +147,7 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
       barber: b.id,
       method: 'Efectivo',
     },
-    total: 20,
+    total: 30,
   };
   await write(manager, { ...sale, total: 1 }, 409);
   await write(manager, sale);
@@ -149,13 +161,29 @@ test('Reservas simultáneas, restricciones, caja, auditoría y sesiones', async 
   const changed = await request('shop?since=' + sold.revision, null, owner);
   assert.equal(changed.sales.length, 2);
   assert.equal(changed.sales.find((s) => s.id === sale.order.id).voided, true);
-  const pay = { action: 'settle', id: b.id, due: 7.5, method: 'Efectivo' };
+  const pay = { action: 'settle', id: b.id, due: 12.5, method: 'Efectivo' };
   await write(owner, pay);
   await write(owner, pay, 409);
   const data = await read();
   const cash = cashReport(data, 0).cash;
+  assert.equal(cash, 17.5);
+  await write(manager, { action: 'expense', shop: 0, concept: 'Control', amount: 100.01, method: 'Efectivo' }, 403);
+  for (const method of ['Plin', 'Tarjeta']) {
+    await write(manager, {
+      action: 'sale', order: { id: crypto.randomUUID(), shop: 0, items: [init.services[1].id], barber: b.id, method }, total: 30,
+    });
+  }
+  await write(manager, { action: 'expense', shop: 0, concept: 'Control', amount: 1.75, method: 'Plin' });
+  const report = cashReport(await read(), 0);
+  assert.deepEqual(report.rows.map(r => [r.method,r.income,r.out,r.net]), [
+    ['Efectivo',30,12.5,17.5],['Yape',25,10,15],['Plin',30,1.75,28.25],['Tarjeta',30,0,30],
+  ]);
+  assert.equal(report.income,115);
+  assert.deepEqual(cashReport(await request('shop', null, manager),0).rows,report.rows);
+  await write(manager, { action: 'close', shop: 0, counted: cash, expected: 0 },409);
   await write(manager, { action: 'close', shop: 0, counted: cash + 1, expected: cash });
   assert.equal((await read()).audit[0].delta, 1);
+  assert.deepEqual((await read()).audit[0].rows, report.rows);
   assert.deepEqual((await request('shop', null, manager)).audit, []);
   const batch = database().batch();
   for (let n = 0; n < 82; n++)

@@ -174,8 +174,12 @@ export function apply(d, i, ctx) {
       const branch = find(d.shops, shop);
       const person = team(d, barber, shop);
       const items = catalog(d, input.items);
+      if (i.total !== undefined)
+        check(i.total === sum(items), 'El precio cambió. Revisa el total antes de reservar.', 409);
       check(
-        items.filter((x) => x.minutes).length === 1 && items.every((x) => x.minutes || x.stock > 0),
+        items.filter((x) => x.minutes).length === 1 &&
+          new Set(input.items).size === items.length &&
+          items.every((x) => x.minutes || x.stock > 0),
         'Elige un servicio y productos disponibles.',
       );
       if (external) phone.parse(input.phone);
@@ -215,7 +219,7 @@ export function apply(d, i, ctx) {
         log('Reserva cancelada', q.shop, q.name + ' · ' + reason, { reservation: q.id, reason });
         return { queue: d.queue.filter((x) => x !== q) };
       }
-      check(!q.started, 'La atención ya comenzó.');
+      check(!q.started || i.step === 'removeProduct', 'La atención ya comenzó.');
       const updated = { ...q };
       let title;
       if (i.step === 'chair') {
@@ -249,7 +253,8 @@ export function apply(d, i, ctx) {
         title = 'Reserva confirmada';
       } else if (i.step === 'removeProduct') {
         check(
-          q.items.some((x) => !x.minutes && x.id === i.product),
+          q.items.some((x) => !x.minutes && x.id === i.product) &&
+            (!q.started || !d.products.find((p) => p.id === i.product)?.stock),
           'Producto inválido.',
         );
         updated.items = q.items.filter((x) => x.id !== i.product);
@@ -264,8 +269,12 @@ export function apply(d, i, ctx) {
       const order = z.object({ ...base, id, method, started: z.number().optional() }).parse(i.order);
       check(!d.sales.some((t) => t.id === order.id), 'La atención ya se cobró.', 409);
       const q = d.queue.find((x) => x.id === order.id);
-      if (order.started || q)
+      if (order.started !== undefined || q)
         check(q?.started && q.started === order.started, 'No se puede cobrar esta atención.', 409);
+      if (q)
+        check(q.barber === order.barber && q.items.length === order.items.length &&
+          q.items.every((x, index) => x.id === order.items[index]),
+          'La atención cambió. Revisa los servicios y productos.', 409);
       const details = q ? { ...q, method: order.method } : { ...order, items: catalog(d, order.items) };
       if (details.items.some((x) => x.minutes) || details.barber) team(d, details.barber, details.shop);
       const shop = details.shop;
@@ -278,7 +287,7 @@ export function apply(d, i, ctx) {
           number,
         );
       } catch (e) {
-        check(false, e.message, 409);
+        check(false, e instanceof Error ? e.message : 'No se pudo registrar la venta.', 409);
       }
       const t = result.sales[0];
       check(sum(t.items) === i.total, 'El importe cambió. Revisa el pedido antes de cobrar.', 409);
@@ -356,7 +365,7 @@ export function apply(d, i, ctx) {
       const physical = amount.parse(i.counted);
       const { cash, income, spent, rows } = cashReport(d, i.shop);
       check(cash === i.expected, 'La caja cambió. Revisa y cuenta de nuevo.', 409);
-      const delta = Math.round((physical - cash) * 100) / 100;
+      const delta = (Math.round(physical * 100) - Math.round(cash * 100)) / 100;
       log(
         'Cierre de caja',
         i.shop,

@@ -4,12 +4,14 @@ from playwright.sync_api import sync_playwright,expect
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,channel='chrome')
-    for width,height in [(390,844),(1366,768)]:
+    for width,height in [(390,844),(1440,900)]:
         p=browser.new_page(viewport={'width':width,'height':height},reduced_motion='no-preference')
         p.set_default_timeout(8000)
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
+        p.on('console',lambda m:errors.append(m.text[:300]) if m.type=='error' or m.text.startswith('Warning:') else None)
         p.goto('http://127.0.0.1:5194/')
+        p.locator('.hero').wait_for()
         p.evaluate('document.fonts.ready')
         expect(p.locator('h1')).to_have_css('opacity','1')
         if width==390:

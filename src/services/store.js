@@ -29,9 +29,14 @@ export const money = (n) => 'S/ ' + n.toFixed(2).replace(/\.00$/, '');
 export const sum = (items) => items.reduce((s, i) => s + Math.round(i.price * 100), 0) / 100;
 export const total = (sales) => sales.reduce((s, t) => s + Math.round(sum(t.items) * 100), 0) / 100;
 export const cuts = (sales) => sales.reduce((s, t) => s + t.items.filter((i) => i.minutes).length, 0);
+// Redondear por ticket en céntimos y centésimas de porcentaje.
 export const commission = (sales) =>
-  sales.reduce((s, t) => s + Math.round(sum(t.items.filter((i) => i.minutes)) * t.rate), 0) / 100;
-const peru = (offset = 0) => new Date(Date.now() + (24 * offset - 5) * 3600000).toISOString();
+  sales.reduce((s, t) => {
+    const cents = Math.round(sum(t.items.filter((i) => i.minutes)) * 100);
+    return s + Math.round((cents * Math.round((t.rate ?? 0) * 100)) / 10000);
+  }, 0) / 100;
+const peru = (offset = 0, ms = Date.now()) => new Date(ms + (24 * offset - 5) * 3600000).toISOString();
+export const dayOfPayment = (ms) => peru(0, ms).slice(0, 10);
 export const day = (offset) => peru(offset).slice(0, 10);
 export const hour = () => peru().slice(11, 16);
 export const dateText = (date) =>
@@ -82,9 +87,16 @@ export function initial() {
       {
         id: 'classic',
         name: 'Corte clásico',
-        price: 15,
-        minutes: 30,
-        detail: 'Masaje y mascarilla incluidos',
+        price: 25,
+        minutes: 15,
+        detail: 'Corte clásico personalizado.',
+      },
+      {
+        id: '51e5d987-d243-4798-8c38-42bb3dbea970',
+        name: 'Degradado',
+        price: 30,
+        minutes: 15,
+        detail: 'Degradado personalizado.',
       },
     ],
     products: [],
@@ -122,8 +134,7 @@ export function recordSale(data, order, number = 1) {
   };
 }
 export const dateTime = (ms) =>
-  new Date(ms - 5 * 3600000)
-    .toISOString()
+  peru(0, ms)
     .slice(0, 16)
     .replace(/(\d+)-(\d+)-(\d+)T/, '$3/$2/$1 ');
 export const cashStatus = (difference) =>

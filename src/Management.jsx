@@ -18,7 +18,8 @@ export function Payment({ label = 'Medio de pago' }) {
   );
 }
 
-function Outflow({ data, save, shop, barber, close }) {
+/** @param {{save: Function, shop: number, barber?: {id:string, name:string}, close: () => void}} props */
+function Outflow({ save, shop, barber, close }) {
   const [reason, set] = useState('');
   async function submit(e) {
     e.preventDefault();
@@ -77,7 +78,7 @@ function Outflow({ data, save, shop, barber, close }) {
   );
 }
 
-export function Advance({ data, save, barber }) {
+export function Advance({ save, barber }) {
   const [adding, set] = useState(false);
   return (
     <>
@@ -85,7 +86,7 @@ export function Advance({ data, save, barber }) {
         <Plus size={16} />
         Adelanto / Vale
       </Tap>
-      {adding && <Outflow {...{ data, save, barber }} shop={barber.shop} close={() => set(false)} />}
+      {adding && <Outflow {...{ save, barber }} shop={barber.shop} close={() => set(false)} />}
     </>
   );
 }
@@ -130,9 +131,11 @@ export function Settlement({ data, save, id, close }) {
 
 export function Closing({ data, save, shop, sales }) {
   const [adding, open] = useState(false);
-  const [counted, count] = useState('');
-  const [closed, setClosed] = useState('');
+  const [entry, setEntry] = useState(/** @type {{key:string, counted:string, closed?:string} | null} */ (null));
   const { rows, cash, spent, income, expenses } = cashReport(data, shop);
+  const reportKey = JSON.stringify([day(), rows, sales.length, expenses.length]);
+  const counted = entry?.key === reportKey ? entry.counted : '';
+  const closed = entry?.key === reportKey ? entry.closed : '';
   const branch = data.shops[0].name + ' · ' + data.shops[0].address;
   return (
     <section className="panel stack closing">
@@ -185,10 +188,7 @@ export function Closing({ data, save, shop, sales }) {
               step=".01"
               placeholder="0.00"
               value={counted}
-              onChange={(e) => {
-                count(e.target.value);
-                setClosed('');
-              }}
+              onChange={(e) => setEntry({ key: reportKey, counted: e.target.value })}
             />
           </label>
           {counted !== '' && Number(counted) >= 0 && (
@@ -224,15 +224,16 @@ export function Closing({ data, save, shop, sales }) {
       </Tap>
       <Tap
         className="btn"
-        disabled={!counted || +counted < 0 || !!closed}
+        disabled={!counted || +counted < 0 || +counted > 1000000 ||
+          Math.round(+counted * 100) / 100 !== +counted || !!closed}
         onClick={async () => {
           if (await save({ action: 'close', shop, counted: +counted, expected: cash }))
-            setClosed('Cierre registrado · ' + hour());
+            setEntry({ key: reportKey, counted, closed: 'Cierre registrado · ' + hour() });
         }}
       >
         {closed || 'Registrar cierre de caja'}
       </Tap>
-      {adding && <Outflow {...{ data, save, shop }} close={() => open(false)} />}
+      {adding && <Outflow {...{ save, shop }} close={() => open(false)} />}
     </section>
   );
 }

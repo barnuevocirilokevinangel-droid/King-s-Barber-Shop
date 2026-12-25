@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
+/** @type {[number, number, number, number]} */
 export const ease = [0.22, 1, 0.36, 1];
 export const appear = {
   hidden: { opacity: 0, y: 24 },

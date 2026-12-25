@@ -32,7 +32,7 @@ export function Ticket({ sale: t, close, owner, save }) {
         <img src="/logo.png" alt="" />
         <b>King’s Barber Shop</b>
         <div>{t.branch.name}</div>
-        <div>{t.branch.address}</div>
+        <div>{t.branch.address}{t.branch.reference && ' · ' + t.branch.reference}</div>
         <hr />
         <b>
           {t.voided ? 'ANULADO · ' : ''}
@@ -97,7 +97,7 @@ export function Ticket({ sale: t, close, owner, save }) {
 }
 export function Tickets({ data, show, owner }) {
   const [date, set] = useState(day);
-  const list = data.sales.filter((t) => !date || t.sold === date);
+  const list = data.sales.filter((t) => owner ? !date || t.sold === date : t.sold === day());
   return (
     <section className="panel stack">
       <div className="row spread">

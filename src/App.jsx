@@ -1,12 +1,16 @@
 import { MotionConfig } from 'framer-motion';
 import { useEffect, useState, useRef, lazy, Suspense } from 'react';
-import { initial, day, seedTeam } from './services/store';
+import { initial, day, hour, seedTeam } from './services/store';
 import { api, listen, configured, loadShop } from './services/live';
 import Public from './Public';
 import { Tap } from './Motion';
 const AdminDashboard = lazy(() => import('./AdminDashboard'));
 const admin = /^\/admin\/?$/.test(location.pathname);
 const url = admin ? 'shop' : 'shop?public=1';
+/** @typedef {{user:string, role:'Dueño'|'Encargado'}} Actor */
+/** @typedef {{revision:number, actor?: Actor, offline?:boolean}} Snapshot */
+const message = (error) => error instanceof Error ? error.message : 'No se pudo completar la operación.';
+const status = (error) => error instanceof Error && 'status' in error ? error.status : null;
 function Login({ login }) {
   const [error, warn] = useState('');
   const [busy, set] = useState(false);
@@ -21,7 +25,7 @@ function Login({ login }) {
           try {
             login((await api('auth', values)).actor);
           } catch (e) {
-            warn(e.message);
+            warn(message(e));
           } finally {
             set(false);
           }
@@ -57,55 +61,65 @@ function Login({ login }) {
 const fallback = { ...initial(), barbers: seedTeam(), offline: true };
 const loading = <main className="login">Conectando con King’s…</main>;
 export default function App() {
-  const [actor, login] = useState(admin ? undefined : null);
-  const [data, set] = useState(null);
+  const [actor, login] = useState(/** @type {Actor | null | undefined} */ (admin ? undefined : null));
+  const [data, set] = useState(/** @type {Snapshot | null} */ (null));
   const [error, warn] = useState('');
-  const [today, tick] = useState(day);
+  const today = day();
+  const [, tick] = useState(hour);
   const busy = useRef(false);
-  const refresh = useRef(null);
+  const refresh = useRef(/** @type {(() => Promise<void>) | null} */ (null));
   const [connection, signal] = useState('');
   useEffect(() => {
+    let active = true;
     if (admin && configured)
       api('auth')
-        .then((r) => login(r.actor))
+        .then((r) => { if (active) login(r.actor); })
         .catch((e) => {
-          warn(e.message);
+          if (!active) return;
+          warn(message(e));
           login(null);
         });
-    const timer = setInterval(() => tick(day()), 30000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => tick(hour()), 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
   useEffect(() => {
     if (!configured || (admin && !actor)) return;
     let active = true,
       last = -1,
       request = 0,
-      previous = null;
+      disconnected = false;
+    /** @type {Snapshot | null} */
+    let previous = null;
+    function changedSession(current) {
+      if (!admin || (current?.user === actor?.user && current?.role === actor?.role)) return false;
+      set(null);
+      login(current || null);
+      return true;
+    }
     async function load() {
       const seq = ++request;
       try {
         const next = await loadShop(url, previous);
         if (!active || seq !== request || next.revision < last) return;
-        if (admin && (next.actor.user !== actor.user || next.actor.role !== actor.role)) {
-          set(null);
-          login(next.actor);
-          return;
-        }
+        if (changedSession(next.actor)) return;
         previous = next;
         last = next.revision;
         set(next);
         warn('');
       } catch (e) {
         if (!active || seq !== request) return;
-        if (e.status === 401) {
+        if (status(e) === 401) {
           set(null);
           login(null);
         } else if (admin) {
-          warn(e.message);
+          warn(message(e));
         } else {
           // Keep the single location and WhatsApp reachable during a service outage.
           set(previous ? { ...previous, offline: true } : fallback);
-          if (import.meta.env.DEV) warn(e.message);
+          if (import.meta.env.DEV) warn(message(e));
         }
       }
     }
@@ -115,21 +129,31 @@ export default function App() {
       (rev) => {
         if (rev > last) load();
       },
-      () => signal('Sin sincronización en vivo. Revisa las reglas de Firestore y recarga la página.'),
+      () => {
+        disconnected = true;
+        signal('Sin sincronización en vivo. Revisa las reglas de Firestore y recarga la página.');
+      },
     );
     const focus = () => {
-      if (!document.hidden) load();
+      if (!document.hidden) {
+        tick(hour());
+        load();
+      }
     };
     document.addEventListener('visibilitychange', focus);
+    window.addEventListener('online', focus);
     const timer = setInterval(async () => {
-      if (!admin || document.hidden) return;
+      if (document.hidden) return;
+      if (disconnected || !previous) return load();
+      if (!admin) return;
       try {
-        if (!(await api('auth')).actor) {
-          set(null);
-          login(null);
+        const current = (await api('auth')).actor;
+        if (active) {
+          changedSession(current);
+          signal('');
         }
       } catch {
-        signal('No se pudo verificar la sesión. Recarga la página.');
+        if (active) signal('No se pudo verificar la sesión. Recarga la página.');
       }
     }, 60000);
     return () => {
@@ -137,10 +161,11 @@ export default function App() {
       stop();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', focus);
+      window.removeEventListener('online', focus);
     };
   }, [actor, today]);
   async function save(input) {
-    if (busy.current) return;
+    if (busy.current || !data || !refresh.current) return;
     busy.current = true;
     warn('');
     try {
@@ -148,14 +173,14 @@ export default function App() {
       await refresh.current();
       return result;
     } catch (e) {
-      if (e.status === 401) {
+      if (status(e) === 401) {
         set(null);
         login(null);
       }
-      if (e.status === 409) await refresh.current();
+      if (status(e) === 409) await refresh.current();
       const dialog = document.querySelector('dialog[open]');
-      if (dialog) window.alert(e.message);
-      else warn(e.message);
+      if (dialog) window.alert(message(e));
+      else warn(message(e));
     } finally {
       busy.current = false;
     }
@@ -167,7 +192,7 @@ export default function App() {
       login(null);
       warn('');
     } catch (e) {
-      warn(e.message);
+      warn(message(e));
     }
   }
   const missing =

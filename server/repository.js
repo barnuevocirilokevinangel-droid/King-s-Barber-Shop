@@ -28,6 +28,7 @@ async function read(db, tx, mode, since = -1) {
   const fetch = async (key, filter) =>
     list(await tx.get(filter ? db.collection(key).where(...filter) : db.collection(key)));
   const data = { ...settings, queue: [], sales: [], expenses: [], audit: [] };
+  /** @type {Array<[string, [string, string, string | number | boolean]?]>} */
   const tasks = [['barbers'], ['queue']];
   if (mode === 'public') tasks.push(['sales', ['date', '==', day()]]);
   else if (mode === 'manager' || mode === 'daily')
@@ -88,7 +89,7 @@ export async function snapshot(mode, since = -1) {
     .filter((b) => b.active !== false)
     .map(({ id, shop, name }) => ({ id, shop, name }));
   if (mode === 'manager') {
-    data.sales = data.sales.map(({ rate, paid, ...rest }) => rest);
+    data.sales = data.sales.map(({ rate: _rate, paid: _paid, ...rest }) => rest);
     data.expenses = data.expenses.map(({ id, date, time, shop, concept, amount, method }) => ({
       id,
       date,
@@ -178,7 +179,7 @@ export async function mutate(actor, input, apply) {
       await tx.commit();
       return { ok: true, revision, ...result.response };
     } catch (e) {
-      if (![6, 9, 10].includes(e.code)) throw e;
+      if (!(e instanceof Error && 'code' in e && [6, 9, 10].includes(Number(e.code)))) throw e;
     }
   }
   check(false, 'Hubo otro movimiento. Actualiza y vuelve a intentar.', 409);

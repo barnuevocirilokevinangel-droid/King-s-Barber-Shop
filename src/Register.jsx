@@ -28,7 +28,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
   const { barbers, services, products } = data;
   const [product, pickProduct] = useState('');
   const [notice, tell] = useState('');
-  const [cart, edit] = useState([]);
+  const [cart, edit] = useState(/** @type {string[]} */ ([]));
   const items = cart.map((id) => [...services, ...products].find((p) => p.id === id)).filter(Boolean);
   const quantity = (x) => items.filter((i) => i.id === x.id).length;
   const low = products.filter((p) => p.stock <= p.minimum);
@@ -40,7 +40,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
     const form = new FormData(e.currentTarget);
     charge({
       id: uid(),
-      name: form.get('name').trim(),
+      name: String(form.get('name') ?? '').trim(),
       shop,
       barber: form.get('barber'),
       items,
@@ -94,7 +94,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
             Barbero
             <select name="barber" required={items.some((x) => x.minutes)}>
               {!items.some((x) => x.minutes) && <option value="">Mostrador</option>}
-              {barbers.map((b) => (
+              {barbers.filter((b) => b.active !== false).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
                 </option>
@@ -118,7 +118,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
           {[...new Set(items)].map((x) => {
             const count = items.filter((i) => i === x).length;
             return (
-              <div className="row spread" key={x.name}>
+              <div className="row spread" key={x.id}>
                 <span>
                   {count} × {x.name}
                 </span>
@@ -156,7 +156,7 @@ export default function Register({ shop, data, save, charge, sales, show }) {
             const result = await save({
               action: 'stock',
               id: input.get('product'),
-              quantity: +input.get('quantity'),
+              quantity: Number(input.get('quantity')),
               shop,
             });
             if (result) {

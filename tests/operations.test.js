@@ -45,15 +45,15 @@ test('El stock solo cambia al cobrar y no puede quedar en negativo', () => {
 test('Un vale superior a la comisión se arrastra una vez y se liquida el saldo correcto', () => {
   const { data, barber } = start();
   const service = data.services[0];
-  data.expenses.push(expense(0, 'Vale', 10, 'Efectivo', { advance: barber.id, remaining: 10 }));
+  data.expenses.push(expense(0, 'Vale', 15, 'Efectivo', { advance: barber.id, remaining: 15 }));
   const first = settle(sale(data, [service]), barber, 'Efectivo');
   assert.equal(balance(first, barber.id).credit, 2.5);
-  assert.equal(cashReport(first, 0).cash, 5);
+  assert.equal(cashReport(first, 0).cash, 10);
   const second = sale(first, [service], { method: 'Yape' });
-  assert.equal(balance(second, barber.id).due, 5);
+  assert.equal(balance(second, barber.id).due, 10);
   const last = settle(second, barber, 'Plin');
-  assert.equal(cashReport(last, 0).cash, 5);
-  assert.equal(cashReport(last, 0).spent, 15);
+  assert.equal(cashReport(last, 0).cash, 10);
+  assert.equal(cashReport(last, 0).spent, 25);
   assert.equal(balance(last, barber.id).credit, 0);
   assert.equal(settle(last, barber, 'Efectivo'), last);
 });
@@ -65,9 +65,14 @@ test('El historial por teléfono separa citas, ventas y anulaciones', () => {
   next.queue.push({ id: uid(), name: uid(), shop: 0, phone, date: day(1) });
   assert.equal(clients(next)[0].visits, 2);
   assert.equal(clients(next)[0].bookings, 1);
-  assert.equal(clients(next)[0].amount, 27.5);
-  assert.equal(cashReport(next, 0).cash, 15);
+  assert.equal(clients(next)[0].amount, 37.5);
+  assert.equal(cashReport(next, 0).cash, 25);
   next.sales[0].voided = true;
-  assert.equal(clients(next)[0].amount, 15);
-  assert.equal(cashReport(next, -1).income, 15);
+  assert.equal(clients(next)[0].amount, 25);
+  assert.equal(cashReport(next, -1).income, 25);
+});
+test('La comisión redondea medio céntimo por ticket y no incluye los productos', () => {
+  const { data, barber } = start();
+  const ticket = sale(data, [{ ...data.services[0], price: 0.29 }, data.products[0]]);
+  assert.equal(balance(ticket, barber.id).due, 0.15);
 });

@@ -45,7 +45,10 @@ function Story({ data, save }) {
 }
 export default function Settings({ data, save }) {
   const [group, select] = useState('barbers');
-  const [entry, edit] = useState(null);
+  /** @typedef {{id?: string | number, name?: string, address?: string, phone?: string, reference?: string,
+   * rate?: number, open?: number, close?: number, price?: number, stock?: number, minimum?: number,
+   * minutes?: number, detail?: string}} Entry */
+  const [entry, edit] = useState(/** @type {Entry | null} */ (null));
   const [error, warn] = useState('');
   const [deleting, ask] = useState(false);
   const shop = data.shops[0].id;
@@ -60,8 +63,14 @@ export default function Settings({ data, save }) {
   }
   async function submit(e) {
     e.preventDefault();
+    if (!entry) return;
     const id = entry.id ?? uid();
-    const values = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, v.trim()]));
+    if (entry.id != null) {
+      const current = list.find((x) => x.id === id);
+      if (!current || Object.keys(entry).some((key) => current[key] !== entry[key]))
+        return warn('El registro cambió. Vuelve a abrirlo antes de guardar.');
+    }
+    const values = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v).trim()]));
     if (!deleting && (!values.name || (isBranch && !values.address)))
       return warn('Completa los campos obligatorios.');
     if (!deleting && list.some((x) => x.id !== id && x.name.toLowerCase() === values.name.toLowerCase()))
@@ -72,7 +81,7 @@ export default function Settings({ data, save }) {
       (data.expenses.some((e) => e.advance === id && e.remaining > 0) ||
         data.queue.some((q) => q.barber === id) ||
         data.sales.some(
-          (t) => t.barberId === id && !t.paid && !t.voided && t.rate && t.items.some((i) => i.minutes),
+          (t) => t.barberId === id && !t.paid && !t.voided && t.items.some((i) => i.minutes),
         ))
     )
       return warn('Hay turnos, adelantos o comisiones pendientes. Ciérralos antes de eliminar.');
@@ -86,6 +95,7 @@ export default function Settings({ data, save }) {
       return warn(
         'El producto tiene ventas vigentes. Pon el stock a cero para retirarlo del catálogo público.',
       );
+    /** @type {Entry} */
     const item = { id, ...values };
     if (staff) Object.assign(item, { shop, rate: +values.rate, active: true });
     else if (isBranch) {
@@ -234,7 +244,7 @@ export default function Settings({ data, save }) {
                       ].map(([key, label, fallback]) => (
                         <label key={key}>
                           {label} diaria
-                          <select name={key} defaultValue={entry[key] ?? fallback}>
+                          <select name={String(key)} defaultValue={entry[key] ?? fallback}>
                             {Array.from({ length: 24 }, (_, i) => (
                               <option key={i} value={i}>
                                 {String(i).padStart(2, '0')}:00

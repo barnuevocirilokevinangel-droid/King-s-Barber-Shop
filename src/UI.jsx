@@ -2,9 +2,10 @@ import { Tap } from './Motion';
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 export function Modal({ title, close, children }) {
-  const ref = useRef();
+  const ref = useRef(/** @type {HTMLDialogElement | null} */ (null));
   useEffect(() => {
     const dialog = ref.current;
+    if (!dialog) return;
     dialog.showModal();
     return () => dialog.close();
   }, []);
@@ -30,10 +31,10 @@ export function Phone({ value, change, required = false }) {
       placeholder="9XXXXXXXX"
       pattern="9[0-9]{8}"
       title="Ingresa 9 dígitos comenzando por 9"
-      maxLength={9}
+      maxLength={20}
       value={value}
       required={required}
-      onChange={(e) => change(e.target.value.replace(/\D/g, ''))}
+      onChange={(e) => change(e.target.value.replace(/\D/g, '').replace(/^51(?=9\d{8}$)/, ''))}
     />
   );
 }

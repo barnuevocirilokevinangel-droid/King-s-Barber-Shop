@@ -1,7 +1,7 @@
 import { Tap } from './Motion';
 import { useState } from 'react';
 import { Plus, Armchair, Check } from 'lucide-react';
-import { day, dateText, money, sum, payments, slotsFor } from './services/store';
+import { day, dateText, money, sum, payments, slotsFor, unavailable } from './services/store';
 import { Modal, Phone } from './UI';
 import { History } from './Register';
 
@@ -9,6 +9,10 @@ function WalkIn({ shop, close, add, data }) {
   const { shops, services, barbers } = data;
   const [name, edit] = useState('');
   const [phone, setPhone] = useState('');
+  const [barber, pickBarber] = useState(barbers[0]?.id || '');
+  const [date, pickDate] = useState(day);
+  const [time, pickTime] = useState('');
+  const taken = (h) => unavailable(data, barber, date, h, shop);
   return (
     <Modal title="Nuevo cliente" close={close}>
       <form
@@ -46,7 +50,7 @@ function WalkIn({ shop, close, add, data }) {
         <label>
           Servicio
           <select required name="service">
-            {services.map((s, i) => (
+            {services.map((s) => (
               <option key={s.name} value={s.id}>
                 {s.name} · {money(s.price)}
               </option>
@@ -56,7 +60,7 @@ function WalkIn({ shop, close, add, data }) {
         <div className="pair">
           <label>
             Barbero
-            <select required name="barber">
+            <select required name="barber" value={barber} onChange={(e) => pickBarber(e.target.value)}>
               {barbers.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -66,19 +70,19 @@ function WalkIn({ shop, close, add, data }) {
           </label>
           <label>
             Horario
-            <select name="time">
+            <select name="time" value={time} onChange={(e) => pickTime(e.target.value)}>
               <option value="">Presencial</option>
               {slotsFor(shops[0]).map((h) => (
-                <option key={h}>{h}</option>
+                <option key={h} disabled={taken(h)}>{h}</option>
               ))}
             </select>
           </label>
         </div>
         <label>
           Fecha de reserva · Presencial siempre es hoy
-          <input name="date" type="date" min={day()} defaultValue={day()} required />
+          <input name="date" type="date" min={day()} value={date} onChange={(e) => pickDate(e.target.value)} required />
         </label>
-        <Tap className="btn" disabled={!name.trim()}>
+        <Tap className="btn" disabled={!name.trim() || !barber || !!(time && taken(time))}>
           Añadir a la cola
         </Tap>
       </form>
@@ -129,9 +133,9 @@ export default function Queue({ queue, data, save, shop, charge, sales, show }) 
               </Tap>
             )}
           </div>
-          {!q.started &&
-            q.items
-              .filter((item) => !item.minutes)
+          {q.items
+              .filter((item) => !item.minutes && (!q.started ||
+                !data.products.find((p) => p.id === item.id)?.stock))
               .map((item) => (
                 <Tap
                   className="textlink"

@@ -7,8 +7,8 @@
     "dev": "vite",
     "test": "node --test tests/operations.test.js tests/firestore.test.js",
     "test:browser": "node tests/browser.js",
-    "build": "tsc --noEmit && vite build",
-    "lint": "eslint .",
+    "build": "tsc --noEmit && tsc -p jsconfig.json && vite build",
+    "lint": "oxlint -D no-unused-vars src server api tests",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -28,6 +28,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "oxlint": "^1.81.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^7.1.2",

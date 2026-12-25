@@ -1,5 +1,4 @@
-import { Tap } from './Motion';
-import { Transition } from './Motion';
+import { Tap, Transition } from './Motion';
 import { Advance, Settlement, Customers } from './Management';
 import { balance } from './services/operations';
 import { useState } from 'react';
@@ -17,7 +16,7 @@ import {
   Store,
   FileText,
 } from 'lucide-react';
-import { day, dateText, money, total, cuts, commission } from './services/store';
+import { day, dayOfPayment, dateText, money, sum, total, cuts, commission } from './services/store';
 import Queue from './Queue';
 import Register from './Register';
 import { Checkout, Ticket, Tickets, Audit } from './Tickets';
@@ -32,6 +31,8 @@ function Payroll({ data, save, sales, shop }) {
         {!data.barbers.length && <p>Añade barberos en Configuración.</p>}
         {data.barbers.map(({ name: barber, id, rate }) => {
           const list = sales.filter((x) => x.barberId === id);
+          const settledToday = data.sales.filter((t) =>
+            t.barberId === id && t.paid && !t.voided && dayOfPayment(t.paid) === day());
           const { due, gross, credit, pending } = balance(data, id);
           const prior = pending.some((t) => t.sold !== day());
           return (
@@ -45,7 +46,7 @@ function Payroll({ data, save, sales, shop }) {
                   : [
                       ['Comisión · ' + rate + '%', money(commission(list))],
                       ['Neto dueño', money(total(list) - commission(list))],
-                      ['Liquidado hoy', money(commission(list.filter((x) => x.paid)))],
+                      ['Liquidado hoy', money(commission(settledToday))],
                       ...(prior ? [['Pendiente con días previos', money(gross)]] : []),
                       ['Adelantos pendientes', money(credit)],
                       ...(credit > gross ? [['Vale a favor de caja', money(credit - gross)]] : []),
@@ -68,7 +69,7 @@ function Payroll({ data, save, sales, shop }) {
                     ? 'Liquidar turno'
                     : 'Sin saldo pendiente'}
               </Tap>
-              <Advance data={data} save={save} barber={{ id, name: barber, shop }} />
+              <Advance save={save} barber={{ id, name: barber, shop }} />
             </article>
           );
         })}
@@ -78,6 +79,7 @@ function Payroll({ data, save, sales, shop }) {
   );
 }
 
+/** @type {Array<[string, typeof LayoutDashboard]>} */
 const tabs = [
   ['Resumen', LayoutDashboard],
   ['Caja', Store],
@@ -92,7 +94,8 @@ export default function AdminDashboard({ data, save, logout }) {
   const owner = data.actor.role === 'Dueño';
   const shop = data.shops[0].id;
   const [tab, open] = useState(0);
-  const [order, charge] = useState(null);
+  /** @typedef {{id:string, shop:number, items:Array<{id:string, price:number}>, method:string, barber:string}} Order */
+  const [order, charge] = useState(/** @type {Order | null} */ (null));
   const [ticket, pick] = useState(null);
   const [version, refresh] = useState(0);
   const sales = data.sales.filter((t) => !t.voided && t.sold === day());
@@ -102,15 +105,16 @@ export default function AdminDashboard({ data, save, logout }) {
     ['Ingresos', money(total(sales)), Banknote],
     ['Cortes realizados', cuts(sales), Scissors],
     ['En espera', waiting, Users],
-    ['Ticket promedio', money(total(sales) / (sales.length || 1)), Receipt],
+    ['Ticket promedio', money(Math.round(Math.round(total(sales) * 100) / (sales.length || 1)) / 100), Receipt],
   ];
   const show = (s) => pick(s.id);
   const selectedSale = data.sales.find((s) => s.id === ticket);
   async function issue() {
+    if (!order) return;
     const result = await save({
       action: 'sale',
       order: { ...order, items: order.items.map((x) => x.id) },
-      total: order.items.reduce((s, i) => s + Math.round(i.price * 100), 0) / 100,
+      total: sum(order.items),
     });
     if (result) {
       charge(null);
@@ -122,7 +126,7 @@ export default function AdminDashboard({ data, save, logout }) {
     [data.barbers.filter((b) => b.rate == null).length, 'Comisiones por definir', 5],
     [
       data.products
-        .filter((p) => p.stock <= Math.max(3, p.minimum))
+        .filter((p) => p.stock <= p.minimum)
         .map((p) => p.name + ' (' + p.stock + ')')
         .join(', '),
       'Stock bajo',

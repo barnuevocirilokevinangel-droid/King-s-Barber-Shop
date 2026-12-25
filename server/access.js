@@ -9,6 +9,7 @@ export class Problem extends Error {
     this.code = code;
   }
 }
+/** @returns {asserts condition} */
 export function check(condition, message, code) {
   if (!condition) throw new Problem(message, code);
 }
@@ -50,7 +51,9 @@ export const endpoint = (methods, fn) => async (req, res) => {
         error: 'Datos inválidos. Revisa ' + (e.issues[0].path.join('.') || 'los campos') + '.',
       });
     if (e instanceof Problem) return res.status(e.code).json({ error: e.message });
-    console.error('Operación fallida', e.name, e.code);
+    const name = e instanceof Error ? e.name : 'UnknownError';
+    const code = e instanceof Error && 'code' in e ? e.code : undefined;
+    process.stderr.write(JSON.stringify({ event: 'shop_failure', name, code }) + '\n');
     res
       .status(503)
       .json({ error: 'No se pudo completar la operación. Verifica la conexión con Firestore.' });
